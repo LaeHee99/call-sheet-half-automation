@@ -10,15 +10,21 @@ import com.example.halfautocallsheet.intake.CandidateOptions;
 import com.example.halfautocallsheet.intake.CandidateRegistration;
 import com.example.halfautocallsheet.intake.CandidateRoster;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import tools.jackson.databind.JsonNode;
 
+@Component
+@ConditionalOnProperty(name = "intake.mode", havingValue = "google")
 final class GoogleSheetsGateway {
 
     private static final String TAB = "'2. 고관여후보자 명부'!";
@@ -28,6 +34,11 @@ final class GoogleSheetsGateway {
     private final URI origin;
     private final String spreadsheetId;
     private final CandidateSheetRowMapper mapper;
+
+    @Autowired
+    GoogleSheetsGateway(@Value("${intake.google.spreadsheet-id:}") String spreadsheetId, CandidateOptions options) {
+        this(URI.create("https://sheets.googleapis.com"), spreadsheetId.strip(), options);
+    }
 
     GoogleSheetsGateway(URI origin, String spreadsheetId, CandidateOptions options) {
         this.origin = origin;
@@ -39,10 +50,18 @@ final class GoogleSheetsGateway {
         return spreadsheetId.matches("[a-zA-Z0-9_-]+");
     }
 
+    void verifyConnection(String accessToken) {
+        try {
+            verifyHeaders(headers -> headers.setBearerAuth(accessToken));
+        } catch (RestClientException exception) {
+            throw new GoogleProblem(HttpStatus.BAD_GATEWAY, "구글 시트의 머리글을 읽지 못했습니다.");
+        }
+    }
+
     synchronized CandidateRoster.Result register(CandidateRegistration candidate, String accessToken) {
         Consumer<HttpHeaders> auth = headers -> headers.setBearerAuth(accessToken);
         try {
-            mapper.verifyHeaders(read(TAB + "A5:AG5", "FORMATTED_VALUE", auth).path(0));
+            verifyHeaders(auth);
             int row = findRow(read(TAB + "A6:A", "UNFORMATTED_VALUE", auth), candidate.candidateId());
             if (row >= 6) {
                 return new CandidateRoster.Result(false, row);
@@ -62,6 +81,10 @@ final class GoogleSheetsGateway {
             throw new GoogleProblem(HttpStatus.BAD_GATEWAY,
                     "구글 시트의 응답을 확인하지 못했습니다. 다시 등록하면 중복을 먼저 확인합니다.");
         }
+    }
+
+    private void verifyHeaders(Consumer<HttpHeaders> auth) {
+        mapper.verifyHeaders(read(TAB + "A5:AG5", "FORMATTED_VALUE", auth).path(0));
     }
 
     private JsonNode read(String range, String render, Consumer<HttpHeaders> auth) {

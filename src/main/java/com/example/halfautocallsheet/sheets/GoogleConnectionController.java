@@ -19,17 +19,30 @@ final class GoogleConnectionController {
 
     private final GoogleOAuth oauth;
 
-    GoogleConnectionController(GoogleOAuth oauth) {
+    private final GoogleCandidateRoster roster;
+
+    GoogleConnectionController(GoogleOAuth oauth, GoogleCandidateRoster roster) {
         this.oauth = oauth;
+        this.roster = roster;
     }
 
     @GetMapping("/session")
     SessionStatus status(HttpServletRequest request) {
-        return new SessionStatus(oauth.configured(), oauth.connected(request.getSession(false)));
+        return new SessionStatus(roster.configured(), oauth.connected(request.getSession(false)));
+    }
+
+    @GetMapping("/check")
+    ConnectionCheck check() {
+        // 머리글만 읽어 연결을 확인한다. 후보자 행을 조회하거나 추가하지 않는다.
+        roster.verifyConnection();
+        return new ConnectionCheck(true);
     }
 
     @GetMapping("/connect")
     ResponseEntity<Void> connect(HttpServletRequest request) {
+        if (!roster.configured()) {
+            throw new GoogleProblem(HttpStatus.SERVICE_UNAVAILABLE, "구글 시트 ID와 OAuth 설정을 확인해 주세요.");
+        }
         var redirect = URI.create("http://" + request.getServerName() + ":" + request.getLocalPort() + "/api/google/callback");
         return redirect(oauth.begin(request.getSession(), redirect));
     }
@@ -49,6 +62,9 @@ final class GoogleConnectionController {
 
     private static ResponseEntity<Void> redirect(URI location) {
         return ResponseEntity.status(HttpStatus.SEE_OTHER).location(location).build();
+    }
+
+    record ConnectionCheck(boolean readable) {
     }
 
     record SessionStatus(boolean configured, boolean connected) {

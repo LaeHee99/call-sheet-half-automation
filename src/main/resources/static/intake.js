@@ -6,6 +6,7 @@ const result = document.getElementById('result');
 const mode = document.getElementById('mode');
 const exitButton = document.getElementById('exit');
 const connectLink = document.getElementById('google-connect');
+const checkSheet = document.getElementById('check-sheet');
 const candidateId = document.getElementById('candidate-id');
 const groupContainers = {
   owner: document.getElementById('owner-fields'),
@@ -15,10 +16,12 @@ const choices = document.getElementById('choice-fields');
 
 let registrationAllowed = false;
 let submitting = false;
+let checkingSheet = false;
 let formRevision = 0;
 
 function updateSubmit() {
-  submit.disabled = submitting || !registrationAllowed;
+  submit.disabled = submitting || checkingSheet || !registrationAllowed;
+  checkSheet.disabled = submitting || checkingSheet || !registrationAllowed;
   exitButton.disabled = submitting;
   submit.textContent = submitting ? '등록 중…' : '1차 상담 등록';
 }
@@ -187,6 +190,7 @@ async function refreshGoogleSession() {
     if (!response.ok) throw new Error('Could not check session');
     const session = await response.json();
     connectLink.hidden = !session.configured;
+    checkSheet.hidden = !session.connected || !session.configured;
     connectLink.textContent = session.connected ? '다른 계정 연결' : '구글 계정 연결';
     mode.textContent = session.connected ? '구글 시트 연결됨'
       : session.configured ? '계정 연결 필요' : '구글 시트 설정 필요';
@@ -197,6 +201,30 @@ async function refreshGoogleSession() {
   }
   updateSubmit();
 }
+
+checkSheet.addEventListener('click', async () => {
+  if (checkSheet.disabled) return;
+  checkingSheet = true;
+  checkSheet.textContent = '확인 중…';
+  updateSubmit();
+  showResult('');
+  try {
+    const response = await fetch('./api/google/check', {cache: 'no-store'});
+    const body = await response.json().catch(() => ({}));
+    if (response.status === 401) await refreshGoogleSession();
+    if (response.ok && body.readable) {
+      showResult('시트 읽기 연결과 5행 머리글을 확인했습니다.');
+    } else {
+      showResult(body.message ?? '시트 연결을 확인하지 못했습니다.', 'error');
+    }
+  } catch {
+    showResult('시트 연결을 확인하지 못했습니다.', 'error');
+  } finally {
+    checkingSheet = false;
+    checkSheet.textContent = '시트 연결 확인';
+    updateSubmit();
+  }
+});
 
 exitButton.addEventListener('click', async () => {
   const dirty = candidateId.value || form.querySelector('input:checked') || form.conditions.value || form.notes.value
