@@ -1,6 +1,8 @@
 spring:
   application:
     name: half-auto-call-sheet
+  config:
+    import: "optional:file:${user.home}/.half-auto-call-sheet/settings.yaml"
 
 server:
   address: 127.0.0.1
@@ -13,6 +15,8 @@ server:
 intake:
   mode: ${INTAKE_MODE:demo}
   owners: ${INTAKE_OWNERS:}
+  desktop:
+    open-browser: ${INTAKE_OPEN_BROWSER:true}
   google:
     spreadsheet-id: ${INTAKE_GOOGLE_SPREADSHEET_ID:}
     client-id: ${INTAKE_GOOGLE_CLIENT_ID:}

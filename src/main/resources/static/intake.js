@@ -4,6 +4,7 @@ const form = document.getElementById('registration');
 const submit = document.getElementById('submit');
 const result = document.getElementById('result');
 const mode = document.getElementById('mode');
+const exitButton = document.getElementById('exit');
 const connectLink = document.getElementById('google-connect');
 const candidateId = document.getElementById('candidate-id');
 const groupContainers = {
@@ -17,6 +18,7 @@ let submitting = false;
 
 function updateSubmit() {
   submit.disabled = submitting || !registrationAllowed;
+  exitButton.disabled = submitting;
   submit.textContent = submitting ? '등록 중…' : '1차 상담 등록';
 }
 
@@ -131,11 +133,29 @@ async function refreshGoogleSession() {
   updateSubmit();
 }
 
+exitButton.addEventListener('click', async () => {
+  const dirty = candidateId.value || form.querySelector('input:checked') || form.conditions.value || form.notes.value;
+  if (dirty && !window.confirm('입력 중인 내용이 있습니다. 프로그램을 종료할까요?')) return;
+  try {
+    const response = await fetch('./api/desktop/shutdown', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'
+    });
+    if (!response.ok) throw new Error('Could not stop the program');
+    registrationAllowed = false;
+    updateSubmit();
+    exitButton.disabled = true;
+    showResult('프로그램을 종료했습니다. 이 탭을 닫아도 됩니다.');
+  } catch {
+    showResult('프로그램을 종료하지 못했습니다.', 'error');
+  }
+});
+
 async function initialize() {
   try {
     const response = await fetch('./api/candidates/options', {cache: 'no-store'});
     if (!response.ok) throw new Error('Could not load options');
     const options = await response.json();
+    exitButton.hidden = !options.desktop;
     for (const field of options.fields) renderField(field);
     if (options.mode === 'demo') {
       mode.textContent = '연습 모드';

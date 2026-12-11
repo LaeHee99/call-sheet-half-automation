@@ -1,0 +1,80 @@
+# Half Auto Call Sheet
+
+1차 상담에서 파악한 항목을 버튼으로 선택하고, 희망 조건과 특이사항만 입력해
+`2. 고관여후보자 명부`에 새 행을 등록합니다. 등록 후 정정은 기존 명부에서 합니다.
+
+## IntelliJ에서 실행
+
+Java 17을 사용합니다. 저장소의 `build.gradle`이 있는 폴더를 IntelliJ에서 열고
+Gradle JVM을 Java 17로 설정하세요. `HalfAutoCallSheetApplication`의 main을
+실행하거나 Git Bash·macOS 터미널에서 아래 명령을 실행하세요.
+
+```bash
+./gradlew test
+./gradlew bootRun
+```
+
+브라우저에서 `http://127.0.0.1:8080`을 엽니다. 초기값은 **연습 모드**입니다.
+가상 ID `01234567`로 선택 버튼과 등록을 시험할 수 있습니다. 연습 결과는 프로그램을
+종료하면 사라집니다. 화면은 `GET /api/candidates/options`로 선택지를 받고,
+`POST /api/candidates`로 한 번에 등록합니다.
+
+## 테스트용 구글 시트 연결
+
+1. 회사에서 사용을 허용한 Google Cloud 프로젝트에 Google Sheets API를 활성화하고,
+   OAuth 클라이언트 유형 **데스크톱 앱**을 만듭니다.
+2. 개인 홈 폴더에 `.half-auto-call-sheet/settings.yaml`을 만듭니다.
+   Windows와 macOS 모두 사용자 홈을 기준으로 읽습니다.
+3. 가상 데이터가 들어 있는 테스트 시트와 OAuth 정보를 아래 형식으로 설정합니다.
+   `owners`는 D열에 실제로 허용된 선택지를 쉼표로 구분해 넣습니다.
+   공란이면 담당자 버튼을 표시하지 않으며 D열은 건너뜁니다.
+4. 프로그램을 다시 실행한 뒤 **구글 계정 연결**을 눌러 편집 권한이 있는 회사 계정으로
+   로그인합니다. 최초 연결은 브라우저에서 하며, 프로그램 재시작 후 다시 연결합니다.
+
+```yaml
+intake:
+  mode: google
+  owners: "가상 담당자 A,가상 담당자 B"
+  google:
+    spreadsheet-id: "<승인된 테스트 스프레드시트 ID>"
+    client-id: "<데스크톱 OAuth 클라이언트 ID>"
+    client-secret: "<발급받은 경우 설정>"
+```
+
+인증 설정을 실행파일이나 저장소에 넣지 않습니다. 시트 ID 등은 환경변수
+`INTAKE_GOOGLE_SPREADSHEET_ID`, `INTAKE_GOOGLE_CLIENT_ID`,
+`INTAKE_GOOGLE_CLIENT_SECRET`으로도 설정할 수 있습니다.
+운영 모드는 `INTAKE_MODE=google`, 담당자 목록은 `INTAKE_OWNERS`를 사용합니다.
+OAuth 요청과 시트 API는 공식 문서를 따릅니다.
+[Google 데스크톱 앱 OAuth](https://developers.google.com/identity/protocols/oauth2/native-app)
+· [Google Sheets 행 추가](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/append)
+
+- A열에 후보자 ID를 문자열로 쓰고, 기존 A열에서 중복 ID를 찾습니다.
+- E열은 `매칭 대기`, F열은 `GA 탐색`으로 채웁니다.
+- D·L·M·N·Z·AE·AF·AG는 선택한 값만 쓰고, 희망 조건은 T열, 특이사항은 AD열에 씁니다.
+  후보자 ID와 정보 전달 동의(Y/N)만 필수입니다.
+- 본 앱은 수식이나 자동 채움 열에 값을 쓰지 않습니다. 실제 명부를 연결하기 전에
+  **테스트 사본에서 A열 입력 후 B·C 자동 채움이 작동하는지** 확인합니다.
+  Apps Script의 단순 `onEdit` 트리거는 API 요청으로 실행되지 않습니다.
+  [Google 트리거 안내](https://developers.google.com/apps-script/guides/triggers#restrictions)
+- 한 번에 한 PC에서 등록하는 운영을 기준으로 작성했습니다. 나중에 인톡 케어
+  홈페이지에서 여러 명이 동시에 쓰면 등록 API 쪽에서 중복 확인과 쓰기를 통합합니다.
+
+## Windows와 macOS 실행파일 만들기
+
+**빌드하는 PC**에는 JDK 17의 `jpackage`가 필요합니다. Windows에서는 Git Bash,
+macOS에서는 터미널에서 실행합니다.
+
+```bash
+./scripts/package-desktop.sh portable
+```
+
+- Windows는 `dist/windows/app-image/HalfAutoCallSheet/` 폴더 전체를 복사하고
+  `HalfAutoCallSheet.exe`를 엽니다.
+- macOS는 `dist/macos/app-image/HalfAutoCallSheet.app`을 복사해 엽니다.
+- 해당 OS에서 빌드한 패키지에는 Java 런타임이 들어 있습니다. 앱은 브라우저를 열며,
+  작업이 끝나면 화면 상단의 **프로그램 종료**를 사용합니다.
+- 설치 패키지가 필요하면 `./scripts/package-desktop.sh installer`를 실행합니다.
+  결과는 Windows에서 설치 `.exe`, macOS에서 `.dmg`입니다.
+  Windows 설치 파일을 만드는 개발 PC에는 JDK가 요구하는 WiX가 필요합니다.
+  [JDK 17 패키징 안내](https://docs.oracle.com/en/java/javase/17/jpackage/packaging-overview.html)

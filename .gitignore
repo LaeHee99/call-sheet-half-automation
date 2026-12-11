@@ -51,3 +51,6 @@ application-local.*
 # Candidate data and local results
 /data/
 /results/
+
+# Local per-PC configuration
+/.half-auto-call-sheet/

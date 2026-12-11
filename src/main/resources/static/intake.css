@@ -59,6 +59,8 @@ button {
   padding: .65rem 1.1rem; background: var(--brand); color: #fff; font-weight: 650; border: 0;
   border-radius: .55rem; min-height: 2.65rem; cursor: pointer;
 }
+.connection .text-button { background: transparent; color: var(--muted); font-size: .86rem; padding: .3rem; }
+.connection .text-button:hover { background: var(--brand-soft); }
 button:hover:not(:disabled) { background: var(--brand-deep); }
 button:disabled { cursor: default; opacity: .58; }
 .field-error, #result { font-size: .86rem; overflow-wrap: anywhere; }

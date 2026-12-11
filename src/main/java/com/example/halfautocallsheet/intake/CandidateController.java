@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -27,11 +28,14 @@ final class CandidateController {
     private final CandidateOptions options;
     private final CandidateRegistrationService service;
     private final CandidateRoster roster;
+    private final boolean desktop;
 
-    CandidateController(CandidateOptions options, CandidateRegistrationService service, CandidateRoster roster) {
+    CandidateController(CandidateOptions options, CandidateRegistrationService service, CandidateRoster roster,
+                        @Value("${intake.desktop.enabled:false}") boolean desktop) {
         this.options = options;
         this.service = service;
         this.roster = roster;
+        this.desktop = desktop;
     }
 
     @GetMapping("/options")
@@ -39,7 +43,7 @@ final class CandidateController {
         var fields = options.fields().stream()
                 .map(field -> new FieldOption(field.key(), field.label(), field.required(), field.choices()))
                 .toList();
-        return new FormOptions(roster.mode(), fields);
+        return new FormOptions(roster.mode(), desktop, fields);
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -79,7 +83,7 @@ final class CandidateController {
     record FieldOption(String key, String label, boolean required, List<String> choices) {
     }
 
-    record FormOptions(String mode, List<FieldOption> fields) {
+    record FormOptions(String mode, boolean desktop, List<FieldOption> fields) {
     }
 
     record RegistrationResult(String status, int rowNumber, String mode) {
