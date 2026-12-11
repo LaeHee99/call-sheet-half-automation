@@ -33,8 +33,12 @@
                    placeholder="전화번호 뒤 8자리" aria-describedby="candidate-id-error" required>
             <p class="field-error" id="candidate-id-error" data-error="candidateId"></p>
           </div>
-          <div id="owner-fields">
-            <p class="field-error" id="owner-setup"></p>
+          <div>
+            <label for="owner">콜 담당자 <span class="required">필수</span></label>
+            <input id="owner" name="owner" type="text" maxlength="50" autocomplete="off"
+                   list="owner-suggestions" aria-describedby="owner-error" required>
+            <datalist id="owner-suggestions"></datalist>
+            <p class="field-error" id="owner-error" data-error="owner"></p>
           </div>
         </div>
       </section>

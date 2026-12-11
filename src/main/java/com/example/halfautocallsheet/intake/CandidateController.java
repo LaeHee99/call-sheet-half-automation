@@ -46,9 +46,7 @@ final class CandidateController {
         var fields = options.fields().stream()
                 .map(field -> new FieldOption(field.key(), field.label(), field.required(), field.choices()))
                 .toList();
-        var ownerSetupMessage = !options.hasOwners() && "google".equals(roster.mode())
-                ? CandidateOptions.OWNER_SETUP_MESSAGE : null;
-        return new FormOptions(roster.mode(), desktop, runId, ownerSetupMessage, fields);
+        return new FormOptions(roster.mode(), desktop, runId, fields);
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -88,8 +86,7 @@ final class CandidateController {
     record FieldOption(String key, String label, boolean required, List<String> choices) {
     }
 
-    record FormOptions(String mode, boolean desktop, UUID runId, String ownerSetupMessage,
-                       List<FieldOption> fields) {
+    record FormOptions(String mode, boolean desktop, UUID runId, List<FieldOption> fields) {
     }
 
     record RegistrationResult(String status, int rowNumber, String mode) {

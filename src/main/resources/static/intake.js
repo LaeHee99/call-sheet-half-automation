@@ -9,7 +9,7 @@ const connectLink = document.getElementById('google-connect');
 const checkSheet = document.getElementById('check-sheet');
 const candidateId = document.getElementById('candidate-id');
 const groupContainers = {
-  owner: document.getElementById('owner-fields'),
+
   consent: document.getElementById('consent-fields')
 };
 const choices = document.getElementById('choice-fields');
@@ -19,7 +19,7 @@ let submitting = false;
 let checkingSheet = false;
 let formRevision = 0;
 let runId;
-let ownerSetupMessage;
+const owner = document.getElementById('owner');
 
 const ownerStorageKey = 'half-auto-call-sheet.owner';
 
@@ -27,7 +27,7 @@ function rememberOwner(value) {
   try {
     localStorage.setItem(ownerStorageKey, JSON.stringify({runId, value}));
   } catch {
-    // 브라우저 저장 공간이 차단돼도 현재 화면에서 선택한 담당자는 유지된다.
+    // 브라우저 저장 공간이 차단돼도 현재 화면에서 입력한 담당자는 유지된다.
   }
 }
 
@@ -38,15 +38,14 @@ function restoreOwner() {
       localStorage.removeItem(ownerStorageKey);
       return;
     }
-    const owner = [...form.querySelectorAll('input[name=owner]')].find(input => input.value === saved.value);
-    if (owner) owner.checked = true;
+    if (typeof saved.value === 'string') owner.value = saved.value;
   } catch {
-    // 저장 공간을 사용할 수 없는 환경에서는 화면에서 담당자를 다시 선택한다.
+    // 저장 공간을 사용할 수 없는 환경에서는 화면에서 담당자를 다시 입력한다.
   }
 }
 
 function updateSubmit() {
-  submit.disabled = submitting || checkingSheet || !registrationAllowed || Boolean(ownerSetupMessage);
+  submit.disabled = submitting || checkingSheet || !registrationAllowed;
   checkSheet.disabled = submitting || checkingSheet || !registrationAllowed;
   exitButton.disabled = submitting;
   submit.textContent = submitting ? '등록 중…' : '1차 상담 등록';
@@ -161,7 +160,7 @@ copyRecord.addEventListener('click', async () => {
 
 form.addEventListener('input', event => {
   formRevision += 1;
-  if (event.target.name === 'owner') rememberOwner(event.target.value);
+  if (event.target === owner) rememberOwner(owner.value);
   if (event.target.name) fieldMessage(event.target.name, '');
   refreshCallRecord();
 });
@@ -190,9 +189,9 @@ form.addEventListener('submit', async event => {
       const prefix = response.mode === 'demo' ? '연습 등록 완료' : '등록 완료';
       showResult(prefix + ' · ' + response.rowNumber + '행');
       if (submittedRevision === formRevision) {
-        const owner = form.querySelector('input[name=owner]:checked');
+        const ownerName = owner.value;
         form.reset();
-        if (owner) owner.checked = true;
+        owner.value = ownerName;
         showCallRecord(submittedRecord, '방금 등록한 후보자 ' + candidate + '의 통화 기록', true);
         candidateId.focus();
       }
@@ -257,7 +256,7 @@ checkSheet.addEventListener('click', async () => {
 });
 
 exitButton.addEventListener('click', async () => {
-  const dirty = candidateId.value || form.querySelector('input:checked:not([name=owner])') || form.conditions.value || form.notes.value
+  const dirty = candidateId.value || form.querySelector('input:checked') || form.conditions.value || form.notes.value
     || callDetails.some(input => input.value.trim());
   if (dirty && !window.confirm('입력 중인 내용이 있습니다. 프로그램을 종료할까요?')) return;
   try {
@@ -281,10 +280,19 @@ async function initialize() {
     const options = await response.json();
     exitButton.hidden = !options.desktop;
     runId = options.runId;
-    ownerSetupMessage = options.ownerSetupMessage;
-    for (const field of options.fields) renderField(field);
+    for (const field of options.fields) {
+      if (field.key === 'owner') {
+        const suggestions = document.getElementById('owner-suggestions');
+        for (const name of field.choices) {
+          const option = document.createElement('option');
+          option.value = name;
+          suggestions.append(option);
+        }
+      } else {
+        renderField(field);
+      }
+    }
     restoreOwner();
-    if (ownerSetupMessage) document.getElementById('owner-setup').textContent = ownerSetupMessage;
     if (options.mode === 'demo') {
       mode.textContent = '연습 모드';
       registrationAllowed = true;

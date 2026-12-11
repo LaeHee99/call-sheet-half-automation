@@ -20,13 +20,18 @@ final class CandidateRegistrationService {
     CandidateRoster.Result register(CandidateRegistration candidate) {
         var selected = candidate.selections() == null ? Map.<String, String>of() : candidate.selections();
         var invalid = new LinkedHashMap<String, String>();
-        if (!options.hasOwners() && "google".equals(roster.mode())) {
-            invalid.put(CandidateOptions.OWNER, CandidateOptions.OWNER_SETUP_MESSAGE);
-        }
+
         var accepted = new HashMap<String, String>();
         for (var field : options.fields()) {
             var choice = selected.get(field.key());
-            if (choice == null) {
+            if (CandidateOptions.OWNER.equals(field.key())) {
+                String owner = trim(choice);
+                if (owner.isEmpty() || owner.length() > CandidateOptions.OWNER_MAX_LENGTH || owner.lines().count() != 1) {
+                    invalid.put(field.key(), "콜 담당자를 한 줄로 1~50자 입력해 주세요.");
+                } else {
+                    accepted.put(field.key(), owner);
+                }
+            } else if (choice == null) {
                 if (field.required() || selected.containsKey(field.key())) {
                     invalid.put(field.key(), field.label() + " 선택값을 확인해 주세요.");
                 }
