@@ -28,7 +28,10 @@ final class GoogleConnectionController {
 
     @GetMapping("/session")
     SessionStatus status(HttpServletRequest request) {
-        return new SessionStatus(roster.configured(), oauth.connected(request.getSession(false)));
+        boolean loginRequired = roster.requiresLogin();
+        boolean configured = roster.configured();
+        return new SessionStatus(configured, configured && (!loginRequired || oauth.connected(request.getSession(false))),
+                loginRequired);
     }
 
     @GetMapping("/check")
@@ -40,6 +43,7 @@ final class GoogleConnectionController {
 
     @GetMapping("/connect")
     ResponseEntity<Void> connect(HttpServletRequest request) {
+        if (!roster.requiresLogin()) return redirect(URI.create("/"));
         if (!roster.configured()) {
             throw new GoogleProblem(HttpStatus.SERVICE_UNAVAILABLE, "구글 시트 ID와 OAuth 설정을 확인해 주세요.");
         }
@@ -50,6 +54,7 @@ final class GoogleConnectionController {
     @GetMapping("/callback")
     ResponseEntity<Void> callback(HttpServletRequest request, @RequestParam(required = false) String state,
                                   @RequestParam(required = false) String code) {
+        if (!roster.requiresLogin()) return redirect(URI.create("/"));
         try {
             oauth.complete(request.getSession(false), state, code);
             // 로그인 직전 세션은 유지하되 새 식별자를 발급한다.
@@ -67,6 +72,6 @@ final class GoogleConnectionController {
     record ConnectionCheck(boolean readable) {
     }
 
-    record SessionStatus(boolean configured, boolean connected) {
+    record SessionStatus(boolean configured, boolean connected, boolean loginRequired) {
     }
 }

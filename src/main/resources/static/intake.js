@@ -218,10 +218,11 @@ async function refreshGoogleSession() {
     const response = await fetch('./api/google/session', {cache: 'no-store'});
     if (!response.ok) throw new Error('Could not check session');
     const session = await response.json();
-    connectLink.hidden = !session.configured;
+    connectLink.hidden = !session.configured || !session.loginRequired;
     checkSheet.hidden = !session.connected || !session.configured;
     connectLink.textContent = session.connected ? '다른 계정 연결' : '구글 계정 연결';
-    mode.textContent = session.connected ? '구글 시트 연결됨'
+    mode.textContent = session.connected
+      ? (session.loginRequired ? '구글 시트 연결됨' : '서비스 계정 설정됨')
       : session.configured ? '계정 연결 필요' : '구글 시트 설정 필요';
     registrationAllowed = session.configured && session.connected;
   } catch {

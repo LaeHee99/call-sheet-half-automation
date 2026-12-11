@@ -17,11 +17,14 @@ final class GoogleCandidateRoster implements CandidateRoster {
 
     private final GoogleSheetsGateway sheets;
     private final GoogleOAuth oauth;
+    private final GoogleServiceAccount serviceAccount;
     private final HttpServletRequest request;
 
-    GoogleCandidateRoster(GoogleSheetsGateway sheets, GoogleOAuth oauth, HttpServletRequest request) {
+    GoogleCandidateRoster(GoogleSheetsGateway sheets, GoogleOAuth oauth, GoogleServiceAccount serviceAccount,
+                          HttpServletRequest request) {
         this.sheets = sheets;
         this.oauth = oauth;
+        this.serviceAccount = serviceAccount;
         this.request = request;
     }
 
@@ -31,7 +34,11 @@ final class GoogleCandidateRoster implements CandidateRoster {
     }
 
     boolean configured() {
-        return sheets.configured() && oauth.configured();
+        return sheets.configured() && (requiresLogin() ? oauth.configured() : serviceAccount.configured());
+    }
+
+    boolean requiresLogin() {
+        return !serviceAccount.enabled();
     }
 
     @Override
@@ -48,7 +55,20 @@ final class GoogleCandidateRoster implements CandidateRoster {
 
     private <T> T withToken(Function<String, T> operation) {
         if (!configured()) {
-            throw new GoogleProblem(HttpStatus.SERVICE_UNAVAILABLE, "구글 시트 ID와 OAuth 설정을 확인해 주세요.");
+            throw new GoogleProblem(HttpStatus.SERVICE_UNAVAILABLE, requiresLogin()
+                    ? "구글 시트 ID와 OAuth 설정을 확인해 주세요."
+                    : "구글 시트 ID와 서비스 계정 키 파일 설정을 확인해 주세요.");
+        }
+        if (!requiresLogin()) {
+            try {
+                return operation.apply(serviceAccount.accessToken());
+            } catch (GoogleProblem exception) {
+                if (exception.status() == HttpStatus.UNAUTHORIZED) {
+                    serviceAccount.forget();
+                    throw new GoogleProblem(HttpStatus.BAD_GATEWAY, "구글 서비스 계정 인증을 다시 확인해 주세요.");
+                }
+                throw exception;
+            }
         }
         var session = request.getSession(false);
         String token = oauth.accessToken(session);

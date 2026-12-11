@@ -30,7 +30,25 @@ Gradle JVM을 Java 17로 설정하세요. `HalfAutoCallSheetApplication`의 main
 남으므로 후보자 콜의 기록란에 붙여 넣을 수 있습니다. 새 후보자 입력을 시작하면
 복사 영역은 새 입력 내용으로 바뀝니다.
 
-## 테스트용 구글 시트 연결
+## 브라우저 로그인 없이 테스트용 구글 시트 연결
+
+Google Sheets API가 활성화된 프로젝트에 서비스 계정을 만듭니다. 테스트 시트의 공유
+설정에서 서비스 계정 이메일에 편집자 권한을 부여합니다. 발급한 JSON 키는 저장소와
+실행파일 밖에 두고, 사용자 홈의 .half-auto-call-sheet/settings.yaml에 지정합니다.
+
+~~~yaml
+intake:
+  mode: google
+  google:
+    spreadsheet-id: "<테스트 스프레드시트 ID>"
+    service-account-key-file: "C:/path/outside/repo/service-account.json"
+~~~
+
+키 파일 경로는 INTAKE_GOOGLE_SERVICE_ACCOUNT_KEY_FILE 환경 변수로도 설정할 수 있습니다.
+앱을 실행한 뒤 **시트 연결 확인**을 누르고 가상 후보자 한 건을 등록합니다.
+키 경로를 설정하면 브라우저 OAuth 대신 서비스 계정을 사용합니다.
+
+## 브라우저 OAuth로 테스트용 구글 시트 연결
 
 1. 회사에서 사용을 허용한 Google Cloud 프로젝트에 Google Sheets API를 활성화하고,
    OAuth 클라이언트 유형 **데스크톱 앱**을 만듭니다.

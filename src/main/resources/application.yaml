@@ -18,6 +18,7 @@ intake:
   desktop:
     open-browser: ${INTAKE_OPEN_BROWSER:true}
   google:
+    service-account-key-file: ${INTAKE_GOOGLE_SERVICE_ACCOUNT_KEY_FILE:}
     spreadsheet-id: ${INTAKE_GOOGLE_SPREADSHEET_ID:}
     client-id: ${INTAKE_GOOGLE_CLIENT_ID:}
     client-secret: ${INTAKE_GOOGLE_CLIENT_SECRET:}
