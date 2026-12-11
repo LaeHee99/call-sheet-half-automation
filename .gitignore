@@ -1,0 +1,53 @@
+# Spring Initializr
+/HELP.md
+
+# Gradle and packaged output
+.gradle/
+/build/
+/dist/
+*.class
+*.jar
+*.war
+!/gradle/wrapper/gradle-wrapper.jar
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+/out/
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.stackdump
+*.lnk
+
+# macOS
+.DS_Store
+._*
+.AppleDouble/
+.LSOverride
+
+# Logs and JVM crash dumps
+/logs/
+*.log
+hs_err_pid*
+replay_pid*
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+/secrets/
+/tokens/
+credentials*.json
+service-account*.json
+application-local.*
+
+# Candidate data and local results
+/data/
+/results/
