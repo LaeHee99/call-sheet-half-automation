@@ -5,7 +5,15 @@ spring:
 server:
   address: 127.0.0.1
   port: 8080
+  servlet:
+    session:
+      cookie:
+        same-site: lax
 
 intake:
   mode: ${INTAKE_MODE:demo}
   owners: ${INTAKE_OWNERS:}
+  google:
+    spreadsheet-id: ${INTAKE_GOOGLE_SPREADSHEET_ID:}
+    client-id: ${INTAKE_GOOGLE_CLIENT_ID:}
+    client-secret: ${INTAKE_GOOGLE_CLIENT_SECRET:}

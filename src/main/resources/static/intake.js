@@ -4,12 +4,21 @@ const form = document.getElementById('registration');
 const submit = document.getElementById('submit');
 const result = document.getElementById('result');
 const mode = document.getElementById('mode');
+const connectLink = document.getElementById('google-connect');
 const candidateId = document.getElementById('candidate-id');
 const groupContainers = {
   owner: document.getElementById('owner-fields'),
   consent: document.getElementById('consent-fields')
 };
 const choices = document.getElementById('choice-fields');
+
+let registrationAllowed = false;
+let submitting = false;
+
+function updateSubmit() {
+  submit.disabled = submitting || !registrationAllowed;
+  submit.textContent = submitting ? '등록 중…' : '1차 상담 등록';
+}
 
 function showResult(text, kind = 'success') {
   result.textContent = text;
@@ -72,8 +81,8 @@ form.addEventListener('submit', async event => {
   clearErrors();
   const values = new FormData(form);
   const {candidateId: candidate, notes, conditions, ...selections} = Object.fromEntries(values);
-  submit.disabled = true;
-  submit.textContent = '등록 중…';
+  submitting = true;
+  updateSubmit();
   showResult('');
   try {
     const request = await fetch('./api/candidates', {
@@ -87,6 +96,10 @@ form.addEventListener('submit', async event => {
       showResult(prefix + ' · ' + response.rowNumber + '행');
       form.reset();
       candidateId.focus();
+    } else if (request.status === 401) {
+      registrationAllowed = false;
+      mode.textContent = '계정 연결 필요';
+      showResult(response.message ?? '구글 계정을 연결해 주세요.', 'error');
     } else if (request.status === 409) {
       showResult('이미 등록된 후보자입니다 · ' + response.rowNumber + '행', 'error');
     } else {
@@ -96,10 +109,27 @@ form.addEventListener('submit', async event => {
   } catch {
     showResult('프로그램 연결을 확인해 주세요. 입력 내용은 유지됩니다.', 'error');
   } finally {
-    submit.disabled = false;
-    submit.textContent = '1차 상담 등록';
+    submitting = false;
+    updateSubmit();
   }
 });
+
+async function refreshGoogleSession() {
+  try {
+    const response = await fetch('./api/google/session', {cache: 'no-store'});
+    if (!response.ok) throw new Error('Could not check session');
+    const session = await response.json();
+    connectLink.hidden = !session.configured;
+    connectLink.textContent = session.connected ? '다른 계정 연결' : '구글 계정 연결';
+    mode.textContent = session.connected ? '구글 시트 연결됨'
+      : session.configured ? '계정 연결 필요' : '구글 시트 설정 필요';
+    registrationAllowed = session.configured && session.connected;
+  } catch {
+    registrationAllowed = false;
+    mode.textContent = '연결 확인 실패';
+  }
+  updateSubmit();
+}
 
 async function initialize() {
   try {
@@ -107,8 +137,23 @@ async function initialize() {
     if (!response.ok) throw new Error('Could not load options');
     const options = await response.json();
     for (const field of options.fields) renderField(field);
-    mode.textContent = options.mode === 'demo' ? '연습 모드' : '구글 시트';
-    submit.disabled = false;
+    if (options.mode === 'demo') {
+      mode.textContent = '연습 모드';
+      registrationAllowed = true;
+      updateSubmit();
+      return;
+    }
+    await refreshGoogleSession();
+    window.addEventListener('focus', refreshGoogleSession);
+    const authResult = new URLSearchParams(location.search).get('google');
+    if (authResult) {
+      history.replaceState(null, '', location.pathname);
+      if (authResult === 'connected' && registrationAllowed) {
+        showResult('구글 계정을 연결했습니다. 기존 입력 화면에서 계속할 수 있습니다.');
+      } else {
+        showResult('구글 계정 연결을 완료하지 못했습니다. 다시 연결해 주세요.', 'error');
+      }
+    }
   } catch {
     mode.textContent = '연결 실패';
     showResult('선택지를 불러올 수 없습니다. 프로그램을 확인하고 새로고침해 주세요.', 'error');
