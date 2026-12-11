@@ -76,3 +76,14 @@ button:disabled { cursor: default; opacity: .58; }
   .actions { padding-inline: .3rem; }
   .chip span { min-height: 2.75rem; }
 }
+
+.call-details { margin-top: 1.05rem; border-top: 1px solid var(--line); padding-top: .85rem; }
+.call-details summary { cursor: pointer; color: var(--brand-deep); font-weight: 650; }
+.call-details summary span { margin-inline-start: .5rem; color: var(--muted); font-size: .78rem; font-weight: 400; }
+.call-details[open] .form-grid { margin-top: .75rem; }
+.call-record { margin-top: 1rem; }
+.record-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .55rem; }
+.record-header h2 { margin-bottom: .2rem; }
+#record-state, #copy-result { font-size: .86rem; color: var(--muted); }
+#record-text { margin-top: .75rem; }
+#copy-result:not(:empty) { margin-top: .4rem; }

@@ -15,6 +15,7 @@ const choices = document.getElementById('choice-fields');
 
 let registrationAllowed = false;
 let submitting = false;
+let formRevision = 0;
 
 function updateSubmit() {
   submit.disabled = submitting || !registrationAllowed;
@@ -75,13 +76,74 @@ function renderField(field) {
   (groupContainers[field.key] ?? choices).append(section);
 }
 
-form.addEventListener('input', event => fieldMessage(event.target.name, ''));
+const recordText = document.getElementById('record-text');
+const recordState = document.getElementById('record-state');
+const copyRecord = document.getElementById('copy-record');
+const copyResult = document.getElementById('copy-result');
+const callDetails = [...form.querySelectorAll('[data-call-field]')];
+
+function callRecord(values) {
+  const details = Object.fromEntries(callDetails.map(input => [input.dataset.callField, input.value.trim()]));
+  // 시작 시기는 앞서 확인한 GA 매칭 시점에만 사용한다. 참여 의사를 따로 추정하지 않는다.
+  const start = values.get('start');
+  const match = start === '바로' ? '바로 가능' : start;
+  const rows = [
+    ['기대 수익', details.earnings],
+    ['근무가능', details.availability || values.get('hours')],
+    ['참여의사', details.willingness],
+    ['자격증 유무', details.license || values.get('license')],
+    ['조건', values.get('conditions')],
+    ['GA 매칭', details.matching || match],
+    ['통화 가능 시간대', details.phone],
+    ['미팅 가능 시간대', details.meeting],
+    ['이동 가능 범위', details.area],
+    ['특이사항', values.get('notes')]
+  ];
+  return rows.map(([label, value]) => {
+    const text = value?.trim().replace(/\s*\n\s*/g, ' / ');
+    return '- ' + label + ' : ' + (text || (label === '특이사항' ? '' : '확인 필요'));
+  }).join('\n');
+}
+
+function showCallRecord(text, label, canCopy) {
+  recordText.value = text;
+  recordState.textContent = label;
+  copyRecord.disabled = !canCopy;
+  copyResult.textContent = '';
+}
+
+function refreshCallRecord() {
+  const values = new FormData(form);
+  const hasInput = [...values.values()].some(value => value.trim()) || callDetails.some(input => input.value.trim());
+  showCallRecord(callRecord(values), hasInput ? '현재 입력 중인 통화 기록' : '입력한 내용으로 통화 기록을 만듭니다.', hasInput);
+}
+
+copyRecord.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(recordText.value);
+    copyResult.textContent = '통화 기록을 복사했습니다.';
+  } catch {
+    recordText.focus();
+    recordText.select();
+    copyResult.textContent = '자동 복사가 차단됐습니다. 선택된 내용을 Ctrl+C 또는 ⌘C로 복사해 주세요.';
+  }
+});
+
+form.addEventListener('input', event => {
+  formRevision += 1;
+  if (event.target.name) fieldMessage(event.target.name, '');
+  refreshCallRecord();
+});
+refreshCallRecord();
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (submit.disabled) return;
   clearErrors();
   const values = new FormData(form);
+  // 세부 입력은 name이 없어 명부 등록 요청에 섞이지 않는다.
+  const submittedRecord = callRecord(values);
+  const submittedRevision = formRevision;
   const {candidateId: candidate, notes, conditions, ...selections} = Object.fromEntries(values);
   submitting = true;
   updateSubmit();
@@ -96,8 +158,11 @@ form.addEventListener('submit', async event => {
     if (request.status === 201) {
       const prefix = response.mode === 'demo' ? '연습 등록 완료' : '등록 완료';
       showResult(prefix + ' · ' + response.rowNumber + '행');
-      form.reset();
-      candidateId.focus();
+      if (submittedRevision === formRevision) {
+        form.reset();
+        showCallRecord(submittedRecord, '방금 등록한 후보자 ' + candidate + '의 통화 기록', true);
+        candidateId.focus();
+      }
     } else if (request.status === 401) {
       registrationAllowed = false;
       mode.textContent = '계정 연결 필요';
@@ -134,7 +199,8 @@ async function refreshGoogleSession() {
 }
 
 exitButton.addEventListener('click', async () => {
-  const dirty = candidateId.value || form.querySelector('input:checked') || form.conditions.value || form.notes.value;
+  const dirty = candidateId.value || form.querySelector('input:checked') || form.conditions.value || form.notes.value
+    || callDetails.some(input => input.value.trim());
   if (dirty && !window.confirm('입력 중인 내용이 있습니다. 프로그램을 종료할까요?')) return;
   try {
     const response = await fetch('./api/desktop/shutdown', {

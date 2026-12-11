@@ -52,6 +52,46 @@
             <p class="field-error" data-error="notes"></p>
           </div>
         </div>
+        <details class="call-details">
+          <summary>통화 기록 세부 입력<span>선택</span></summary>
+          <div class="form-grid">
+            <div>
+              <label for="call-earnings">기대 수익</label>
+              <input id="call-earnings" data-call-field="earnings" type="text" maxlength="160" placeholder="예: 100만원 이상">
+            </div>
+            <div>
+              <label for="call-availability">근무가능 세부 시간</label>
+              <input id="call-availability" data-call-field="availability" type="text" maxlength="160"
+                     placeholder="예: 평일 18시 이후, 주말 오후">
+            </div>
+            <div>
+              <label for="call-willingness">참여의사</label>
+              <input id="call-willingness" data-call-field="willingness" type="text" maxlength="160"
+                     placeholder="예: 업무 조건 확인 후 결정">
+            </div>
+            <div>
+              <label for="call-license">자격증 유무 세부 내용</label>
+              <input id="call-license" data-call-field="license" type="text" maxlength="160" placeholder="예: 없음(준비중)">
+            </div>
+            <div>
+              <label for="call-matching">GA 매칭 세부 시점</label>
+              <input id="call-matching" data-call-field="matching" type="text" maxlength="160"
+                     placeholder="예: 시험 끝나고 가능">
+            </div>
+            <div>
+              <label for="call-phone">통화 가능 시간대</label>
+              <input id="call-phone" data-call-field="phone" type="text" maxlength="160" placeholder="예: 평일 15:30쯤">
+            </div>
+            <div>
+              <label for="call-meeting">미팅 가능 시간대</label>
+              <input id="call-meeting" data-call-field="meeting" type="text" maxlength="160" placeholder="예: 평일 오후 6시 이후">
+            </div>
+            <div>
+              <label for="call-area">이동 가능 범위</label>
+              <input id="call-area" data-call-field="area" type="text" maxlength="160" placeholder="예: 인천, 부천">
+            </div>
+          </div>
+        </details>
       </section>
       <section class="actions" aria-label="등록">
         <div id="consent-fields"></div>
@@ -59,6 +99,17 @@
         <p id="result" role="status" aria-live="polite"></p>
       </section>
     </form>
+    <section class="panel call-record" aria-labelledby="record-heading">
+      <div class="record-header">
+        <div>
+          <h2 id="record-heading">후보자 콜 통화 기록</h2>
+          <p id="record-state">입력한 내용으로 통화 기록을 만듭니다.</p>
+        </div>
+        <button id="copy-record" type="button" disabled>통화 기록 복사</button>
+      </div>
+      <textarea id="record-text" rows="11" aria-labelledby="record-heading" readonly></textarea>
+      <p id="copy-result" role="status" aria-live="polite"></p>
+    </section>
   </main>
 </body>
 </html>
