@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>1차 상담 등록</title>
+  <link rel="stylesheet" href="./intake.css">
+  <script defer src="./intake.js"></script>
+</head>
+<body>
+  <main class="workspace">
+    <header class="page-header">
+      <div>
+        <h1>1차 상담 등록</h1>
+        <p>고관여후보자 명부</p>
+      </div>
+      <div class="connection"><span class="badge" id="mode">연결 확인 중</span></div>
+    </header>
+    <form id="registration">
+      <section class="panel" aria-labelledby="candidate-heading">
+        <h2 id="candidate-heading">후보자</h2>
+        <div class="form-grid">
+          <div class="id-group">
+            <label for="candidate-id">후보자 ID <span class="required">필수</span></label>
+            <input id="candidate-id" name="candidateId" type="text" inputmode="numeric"
+                   maxlength="8" pattern="[0-9]{8}" autocomplete="off" spellcheck="false"
+                   placeholder="전화번호 뒤 8자리" aria-describedby="candidate-id-error" required>
+            <p class="field-error" id="candidate-id-error" data-error="candidateId"></p>
+          </div>
+          <div id="owner-fields"></div>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="choices-heading">
+        <h2 id="choices-heading">상담 내용</h2>
+        <div class="form-grid" id="choice-fields"></div>
+        <div class="form-grid notes">
+          <div>
+            <label for="conditions">희망 조건</label>
+            <textarea id="conditions" name="conditions" maxlength="1500" rows="3"
+                      placeholder="예: 재택 위주, 본사 방문은 월 1회 가능"></textarea>
+            <p class="field-error" data-error="conditions"></p>
+          </div>
+          <div>
+            <label for="notes">특이사항</label>
+            <textarea id="notes" name="notes" maxlength="1500" rows="3"
+                      placeholder="매칭 담당자에게 전달할 내용"></textarea>
+            <p class="field-error" data-error="notes"></p>
+          </div>
+        </div>
+      </section>
+      <section class="actions" aria-label="등록">
+        <div id="consent-fields"></div>
+        <button id="submit" type="submit" disabled>1차 상담 등록</button>
+        <p id="result" role="status" aria-live="polite"></p>
+      </section>
+    </form>
+  </main>
+</body>
+</html>
