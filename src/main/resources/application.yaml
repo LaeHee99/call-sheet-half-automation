@@ -1,3 +1,11 @@
 spring:
   application:
     name: half-auto-call-sheet
+
+server:
+  address: 127.0.0.1
+  port: 8080
+
+intake:
+  mode: ${INTAKE_MODE:demo}
+  owners: ${INTAKE_OWNERS:}
