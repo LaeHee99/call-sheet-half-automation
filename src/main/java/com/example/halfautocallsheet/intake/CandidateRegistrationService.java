@@ -20,6 +20,9 @@ final class CandidateRegistrationService {
     CandidateRoster.Result register(CandidateRegistration candidate) {
         var selected = candidate.selections() == null ? Map.<String, String>of() : candidate.selections();
         var invalid = new LinkedHashMap<String, String>();
+        if (!options.hasOwners() && "google".equals(roster.mode())) {
+            invalid.put(CandidateOptions.OWNER, CandidateOptions.OWNER_SETUP_MESSAGE);
+        }
         var accepted = new HashMap<String, String>();
         for (var field : options.fields()) {
             var choice = selected.get(field.key());

@@ -34,7 +34,7 @@ class GoogleModeTests {
                 .contains("code_challenge_method=S256");
         api.perform(post("/api/candidates").contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"candidateId":"01234567","selections":{"consent":"Y"}}
+                        {"candidateId":"01234567","selections":{"owner":"가상 담당자","consent":"Y"}}
                         """))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.message").exists());
     }

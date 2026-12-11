@@ -18,9 +18,35 @@ let registrationAllowed = false;
 let submitting = false;
 let checkingSheet = false;
 let formRevision = 0;
+let runId;
+let ownerSetupMessage;
+
+const ownerStorageKey = 'half-auto-call-sheet.owner';
+
+function rememberOwner(value) {
+  try {
+    localStorage.setItem(ownerStorageKey, JSON.stringify({runId, value}));
+  } catch {
+    // 브라우저 저장 공간이 차단돼도 현재 화면에서 선택한 담당자는 유지된다.
+  }
+}
+
+function restoreOwner() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ownerStorageKey));
+    if (saved?.runId !== runId) {
+      localStorage.removeItem(ownerStorageKey);
+      return;
+    }
+    const owner = [...form.querySelectorAll('input[name=owner]')].find(input => input.value === saved.value);
+    if (owner) owner.checked = true;
+  } catch {
+    // 저장 공간을 사용할 수 없는 환경에서는 화면에서 담당자를 다시 선택한다.
+  }
+}
 
 function updateSubmit() {
-  submit.disabled = submitting || checkingSheet || !registrationAllowed;
+  submit.disabled = submitting || checkingSheet || !registrationAllowed || Boolean(ownerSetupMessage);
   checkSheet.disabled = submitting || checkingSheet || !registrationAllowed;
   exitButton.disabled = submitting;
   submit.textContent = submitting ? '등록 중…' : '1차 상담 등록';
@@ -117,7 +143,8 @@ function showCallRecord(text, label, canCopy) {
 
 function refreshCallRecord() {
   const values = new FormData(form);
-  const hasInput = [...values.values()].some(value => value.trim()) || callDetails.some(input => input.value.trim());
+  const hasInput = [...values].some(([key, value]) => key !== 'owner' && value.trim())
+    || callDetails.some(input => input.value.trim());
   showCallRecord(callRecord(values), hasInput ? '현재 입력 중인 통화 기록' : '입력한 내용으로 통화 기록을 만듭니다.', hasInput);
 }
 
@@ -134,6 +161,7 @@ copyRecord.addEventListener('click', async () => {
 
 form.addEventListener('input', event => {
   formRevision += 1;
+  if (event.target.name === 'owner') rememberOwner(event.target.value);
   if (event.target.name) fieldMessage(event.target.name, '');
   refreshCallRecord();
 });
@@ -162,7 +190,9 @@ form.addEventListener('submit', async event => {
       const prefix = response.mode === 'demo' ? '연습 등록 완료' : '등록 완료';
       showResult(prefix + ' · ' + response.rowNumber + '행');
       if (submittedRevision === formRevision) {
+        const owner = form.querySelector('input[name=owner]:checked');
         form.reset();
+        if (owner) owner.checked = true;
         showCallRecord(submittedRecord, '방금 등록한 후보자 ' + candidate + '의 통화 기록', true);
         candidateId.focus();
       }
@@ -227,7 +257,7 @@ checkSheet.addEventListener('click', async () => {
 });
 
 exitButton.addEventListener('click', async () => {
-  const dirty = candidateId.value || form.querySelector('input:checked') || form.conditions.value || form.notes.value
+  const dirty = candidateId.value || form.querySelector('input:checked:not([name=owner])') || form.conditions.value || form.notes.value
     || callDetails.some(input => input.value.trim());
   if (dirty && !window.confirm('입력 중인 내용이 있습니다. 프로그램을 종료할까요?')) return;
   try {
@@ -250,7 +280,11 @@ async function initialize() {
     if (!response.ok) throw new Error('Could not load options');
     const options = await response.json();
     exitButton.hidden = !options.desktop;
+    runId = options.runId;
+    ownerSetupMessage = options.ownerSetupMessage;
     for (const field of options.fields) renderField(field);
+    restoreOwner();
+    if (ownerSetupMessage) document.getElementById('owner-setup').textContent = ownerSetupMessage;
     if (options.mode === 'demo') {
       mode.textContent = '연습 모드';
       registrationAllowed = true;

@@ -3,6 +3,7 @@ package com.example.halfautocallsheet.intake;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -29,6 +30,8 @@ final class CandidateController {
     private final CandidateRegistrationService service;
     private final CandidateRoster roster;
     private final boolean desktop;
+    // 앱을 다시 시작하면 이전 실행에서 브라우저가 기억한 담당자를 복원하지 않는다.
+    private final UUID runId = UUID.randomUUID();
 
     CandidateController(CandidateOptions options, CandidateRegistrationService service, CandidateRoster roster,
                         @Value("${intake.desktop.enabled:false}") boolean desktop) {
@@ -43,7 +46,9 @@ final class CandidateController {
         var fields = options.fields().stream()
                 .map(field -> new FieldOption(field.key(), field.label(), field.required(), field.choices()))
                 .toList();
-        return new FormOptions(roster.mode(), desktop, fields);
+        var ownerSetupMessage = !options.hasOwners() && "google".equals(roster.mode())
+                ? CandidateOptions.OWNER_SETUP_MESSAGE : null;
+        return new FormOptions(roster.mode(), desktop, runId, ownerSetupMessage, fields);
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -83,7 +88,8 @@ final class CandidateController {
     record FieldOption(String key, String label, boolean required, List<String> choices) {
     }
 
-    record FormOptions(String mode, boolean desktop, List<FieldOption> fields) {
+    record FormOptions(String mode, boolean desktop, UUID runId, String ownerSetupMessage,
+                       List<FieldOption> fields) {
     }
 
     record RegistrationResult(String status, int rowNumber, String mode) {

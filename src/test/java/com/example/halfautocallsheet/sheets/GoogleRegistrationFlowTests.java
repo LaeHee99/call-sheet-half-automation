@@ -71,7 +71,7 @@ class GoogleRegistrationFlowTests {
         assertThat(google.additions.get()).isZero();
 
         var request = """
-                {"candidateId":"01234567","selections":{"consent":"N","license":"취득 예정"},
+                {"candidateId":"01234567","selections":{"owner":"가상 담당자","consent":"N","license":"취득 예정"},
                  "conditions":"가상 조건","notes":"가상 메모"}
                 """;
         api.perform(post("/api/candidates").session(browser).contentType(MediaType.APPLICATION_JSON).content(request))
@@ -80,6 +80,7 @@ class GoogleRegistrationFlowTests {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.rowNumber").value(6));
         assertThat(google.additions.get()).isEqualTo(1);
         assertThat(google.savedRow.get().path(0).stringValue()).isEqualTo("01234567");
+        assertThat(google.savedRow.get().path(3).stringValue()).isEqualTo("가상 담당자");
         assertThat(google.savedRow.get().path(4).stringValue()).isEqualTo("매칭 대기");
         assertThat(google.savedRow.get().path(5).stringValue()).isEqualTo("GA 탐색");
         assertThat(google.savedRow.get().path(1).isNull()).isTrue();

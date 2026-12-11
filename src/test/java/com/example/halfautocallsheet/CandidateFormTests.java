@@ -25,7 +25,7 @@ class CandidateFormTests {
                 .andExpect(jsonPath("$.mode").value("demo"))
                 .andExpect(jsonPath("$.fields[0].choices[0]").value("테스트 담당"));
         var body = """
-                {"candidateId":"01234567","selections":{"license":"미보유","consent":"Y"}}
+                {"candidateId":"01234567","selections":{"owner":"테스트 담당","license":"미보유","consent":"Y"}}
                 """;
         api.perform(post("/api/candidates").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.rowNumber").value(6));
@@ -41,6 +41,7 @@ class CandidateFormTests {
                         {"candidateId":"02345678","selections":{"license":"없음","fixedStatus":"완료"}}
                         """))
                 .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.owner").exists())
                 .andExpect(jsonPath("$.fields.consent").exists())
                 .andExpect(jsonPath("$.fields.license").exists())
                 .andExpect(jsonPath("$.fields.selections").exists());
