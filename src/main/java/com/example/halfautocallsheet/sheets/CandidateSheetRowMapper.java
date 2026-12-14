@@ -44,11 +44,15 @@ final class CandidateSheetRowMapper {
         }
     }
 
+    boolean isAutoFilledColumn(int column) {
+        return column >= WIDTH || AUTO_FILLED_COLUMNS.contains(column); // AH ~ AR도 자동 채움
+    }
+
     boolean isAvailable(JsonNode row) {
         // 자동 채움 수식은 그대로 둔다. 나머지 열에 값이 있으면 작성 중인 행으로 본다.
         for (int column = 0; column < WIDTH; column++) {
             var cell = row.path(column);
-            if (!AUTO_FILLED_COLUMNS.contains(column) && !cell.isMissingNode() && !cell.isNull()
+            if (!isAutoFilledColumn(column) && !cell.isMissingNode() && !cell.isNull()
                     && !(cell.isString() && cell.stringValue().isEmpty())) {
                 return false;
             }

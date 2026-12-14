@@ -50,11 +50,14 @@ intake:
 앱을 실행한 뒤 **시트 연결 확인**을 누르고 가상 후보자 한 건을 등록합니다.
 키 경로를 설정하면 브라우저 OAuth 대신 서비스 계정을 사용합니다.
 
-first-registration-row와 last-registration-row에는 수식과 드롭다운이 준비된 첫 행과
-마지막 행을 입력합니다. 예시의 6~100행은 실제 테스트 시트에 맞게 바꿉니다.
-시작 행의 기본값은 6행이며 마지막 행은 등록 전에 설정해야 합니다. 환경 변수
-INTAKE_GOOGLE_FIRST_REGISTRATION_ROW와 INTAKE_GOOGLE_LAST_REGISTRATION_ROW도 지원합니다.
-등록 범위에 빈 행이 없으면 값을 쓰지 않고 오류를 표시합니다.
+first-registration-row와 last-registration-row에는 처음 준비한 등록 범위의 시작과 끝을
+지정합니다. 설정한 마지막 행은 자동 보충에 쓸 템플릿입니다. 해당 행에 B·C 수식과
+D·E·F·Z 드롭다운이 있어야 합니다. 처음 한 번 설정하면, 등록 범위가 다 찼을 때 앱이
+끝에 최대 20행을 자동으로 마련합니다. 기존 시트의 끝에서는 행을 덧붙입니다.
+수식이 있는 자동 채움 칸, 셀 서식, 드롭다운을 복제합니다.
+보충된 범위는 시트에 HALF_CALL_REGISTRATION_END 이름으로 기록되므로 앱을
+다시 시작해도 이어서 사용합니다. 보충할 때마다 설정 파일을 바꿀 필요는 없습니다.
+환경 변수 INTAKE_GOOGLE_FIRST_REGISTRATION_ROW와 INTAKE_GOOGLE_LAST_REGISTRATION_ROW도 지원합니다.
 
 ## 브라우저 OAuth로 테스트용 구글 시트 연결
 
@@ -92,7 +95,7 @@ OAuth 요청과 시트 API는 공식 문서를 따릅니다.
 · [Google Sheets 셀 값 갱신](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/update)
 
 - 기존 A열 전체에서 중복 ID를 찾습니다. 지정한 등록 범위에서 A열과 직접 입력 열이
-  모두 빈 첫 행의 지정 셀에만 값을 씁니다. 기존 행 추가나 수식·드롭다운 수정은 없습니다.
+  모두 빈 첫 행의 지정 셀에만 값을 씁니다. 등록 범위가 다 차면 새 행은 그 범위 바로 뒤에 추가됩니다.
 - E열은 `매칭 대기`, F열은 `GA 탐색`으로 채웁니다.
 - 콜 담당자는 D열, 희망 조건은 T열, 특이사항은 AD열에 씁니다. L·M·N·Z·AE·AF·AG는
   선택한 값을 씁니다. 후보자 ID와 콜 담당자, 정보 전달 동의(Y/N)는 필수입니다.

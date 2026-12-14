@@ -1,6 +1,7 @@
 package com.example.halfautocallsheet.sheets;
 
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -27,7 +28,11 @@ import tools.jackson.databind.JsonNode;
 @ConditionalOnProperty(name = "intake.mode", havingValue = "google")
 final class GoogleSheetsGateway {
 
-    private static final String TAB = "'2. 고관여후보자 명부'!";
+    private static final String SHEET_TITLE = "2. 고관여후보자 명부";
+    private static final String TAB = "'" + SHEET_TITLE + "'!";
+    private static final String CAPACITY_RANGE = "HALF_CALL_REGISTRATION_END";
+    private static final int GROWTH_ROWS = 20;
+    private static final int ROSTER_COLUMNS = 44; // A ~ AR
     private static final Pattern ROW_RANGE = Pattern.compile("!A([0-9]+)(?::[A-Z]+([0-9]+))?$");
 
     private final RestClient http = GoogleHttp.create();
@@ -80,7 +85,10 @@ final class GoogleSheetsGateway {
                         "구글 시트의 기존 등록 행 범위를 설정해 주세요.");
             }
 
-            int availableRow = findAvailableRow(auth);
+            int availableRow = findAvailableRow(firstRegistrationRow, lastRegistrationRow, auth);
+            if (availableRow < 0) {
+                availableRow = findOrPrepareMoreRows(auth);
+            }
             String range = TAB + "A" + availableRow + ":AG" + availableRow;
             var url = endpoint(range).queryParam("valueInputOption", "RAW").build().encode().toUri();
             var response = http.put().uri(url).headers(auth).contentType(MediaType.APPLICATION_JSON)
@@ -98,17 +106,117 @@ final class GoogleSheetsGateway {
         }
     }
 
-    private int findAvailableRow(Consumer<HttpHeaders> auth) {
-        String range = TAB + "A" + firstRegistrationRow + ":AG" + lastRegistrationRow;
+    private int findAvailableRow(int firstRow, int lastRow, Consumer<HttpHeaders> auth) {
+        String range = TAB + "A" + firstRow + ":AG" + lastRow;
         // 표시 값이 빈 문자열인 수식도 보호하려고 수식 자체를 읽는다.
         var rows = read(range, "FORMULA", auth);
-        for (int index = 0; index <= lastRegistrationRow - firstRegistrationRow; index++) {
+        for (int index = 0; index <= lastRow - firstRow; index++) {
             if (mapper.isAvailable(rows.path(index))) {
-                return firstRegistrationRow + index;
+                return firstRow + index;
             }
         }
-        throw new GoogleProblem(HttpStatus.UNPROCESSABLE_CONTENT,
-                "등록 범위에 빈 행이 없습니다. 수식과 드롭다운을 준비한 행을 등록 범위에 포함해 주세요.");
+        return -1;
+    }
+
+    private int findOrPrepareMoreRows(Consumer<HttpHeaders> auth) {
+        var url = spreadsheetEndpoint(spreadsheetId)
+                .queryParam("fields", "sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)),"
+                        + "data(rowData(values(userEnteredValue,dataValidation)))),namedRanges(namedRangeId,name,range)")
+                .queryParam("ranges", TAB + lastRegistrationRow + ":" + lastRegistrationRow)
+                .build().encode().toUri();
+        var document = http.get().uri(url).headers(auth).retrieve()
+                .onStatus(code -> !code.is2xxSuccessful(),
+                        (request, failed) -> { throw responseError(failed.getStatusCode().value()); })
+                .body(JsonNode.class);
+
+        var sheet = document == null ? null : document.path("sheets").valueStream()
+                .filter(item -> SHEET_TITLE.equals(item.path("properties").path("title").stringValue(null)))
+                .findFirst().orElse(null);
+        var props = sheet == null ? null : sheet.path("properties");
+        if (props == null || !props.path("sheetId").isIntegralNumber()) {
+            throw new GoogleProblem(HttpStatus.BAD_GATEWAY, "등록 탭의 행 정보를 확인하지 못했습니다.");
+        }
+        int sheetId = props.path("sheetId").asInt();
+        int gridRows = props.path("gridProperties").path("rowCount").asInt();
+        int columns = Math.min(ROSTER_COLUMNS, props.path("gridProperties").path("columnCount").asInt());
+
+        var marker = document.path("namedRanges").valueStream()
+                .filter(named -> CAPACITY_RANGE.equals(named.path("name").stringValue(null)))
+                .findFirst().orElse(null);
+        int boundary = lastRegistrationRow;
+        if (marker != null) {
+            var markedRange = marker.path("range");
+            int markedEnd = markedRange.path("endRowIndex").asInt();
+            if (markedEnd < firstRegistrationRow || markedEnd > gridRows
+                    || markedRange.path("sheetId").asInt(-1) != sheetId
+                    || markedRange.path("startRowIndex").asInt(-1) != markedEnd - 1
+                    || !marker.path("namedRangeId").isString()) {
+                throw new GoogleProblem(HttpStatus.BAD_GATEWAY, "자동으로 보충한 명부 행의 범위를 확인하지 못했습니다.");
+            }
+            if (markedEnd > boundary) {
+                int availableRow = findAvailableRow(boundary + 1, markedEnd, auth);
+                if (availableRow >= 0) return availableRow;
+                boundary = markedEnd;
+            }
+        }
+
+        var templateCells = sheet.path("data").path(0).path("rowData").path(0).path("values");
+        if (columns < 33 || gridRows < boundary
+                || !templateCells.path(1).path("userEnteredValue").path("formulaValue").isString()
+                || !templateCells.path(2).path("userEnteredValue").path("formulaValue").isString()
+                || List.of(3, 4, 5, 25).stream().anyMatch(col -> !templateCells.path(col).path("dataValidation").isObject())) {
+            throw new GoogleProblem(HttpStatus.UNPROCESSABLE_CONTENT,
+                    "등록 범위 마지막 행의 B·C 수식과 D·E·F·Z 드롭다운을 확인해 주세요.");
+        }
+
+        int count = boundary == gridRows ? GROWTH_ROWS : Math.min(GROWTH_ROWS, gridRows - boundary);
+        int newEnd = boundary + count;
+        var requests = new ArrayList<Map<String, Object>>();
+        if (boundary == gridRows) {
+            requests.add(Map.of("appendDimension", Map.of("sheetId", sheetId, "dimension", "ROWS", "length", count)));
+        } else {
+            requests.add(Map.of("insertDimension", Map.of("range", Map.of("sheetId", sheetId, "dimension", "ROWS",
+                    "startIndex", boundary, "endIndex", newEnd), "inheritFromBefore", true)));
+        }
+        var source = gridRange(sheetId, lastRegistrationRow - 1, lastRegistrationRow, 0, columns);
+        var destination = gridRange(sheetId, boundary, newEnd, 0, columns);
+        requests.add(copyPaste(source, destination, "PASTE_FORMAT"));
+        requests.add(copyPaste(source, destination, "PASTE_DATA_VALIDATION"));
+        // 수식이 있는 자동 채움 칸만 복제한다. 후보자 값이나 직접 입력 칸은 복제하지 않는다.
+        for (int column = 0; column < columns; column++) {
+            if (mapper.isAutoFilledColumn(column)
+                    && templateCells.path(column).path("userEnteredValue").path("formulaValue").isString()) {
+                requests.add(copyPaste(gridRange(sheetId, lastRegistrationRow - 1, lastRegistrationRow, column, column + 1),
+                        gridRange(sheetId, boundary, newEnd, column, column + 1), "PASTE_FORMULA"));
+            }
+        }
+        // 범위 표시도 같은 요청에 저장한다. 앱을 재시작해도 보충한 행부터 다시 사용할 수 있다.
+        var markerRange = gridRange(sheetId, newEnd - 1, newEnd, 0, 1);
+        if (marker == null) {
+            requests.add(Map.of("addNamedRange", Map.of("namedRange", Map.of("name", CAPACITY_RANGE, "range", markerRange))));
+        } else {
+            requests.add(Map.of("updateNamedRange", Map.of("namedRange", Map.of(
+                    "namedRangeId", marker.path("namedRangeId").stringValue(), "range", markerRange), "fields", "range")));
+        }
+
+        http.post().uri(spreadsheetEndpoint(spreadsheetId + ":batchUpdate").build().encode().toUri()).headers(auth)
+                .contentType(MediaType.APPLICATION_JSON).body(Map.of("requests", requests))
+                .retrieve().onStatus(code -> !code.is2xxSuccessful(),
+                        (request, failed) -> { throw responseError(failed.getStatusCode().value()); })
+                .toBodilessEntity();
+        return boundary + 1;
+    }
+
+    private static Map<String, Object> copyPaste(Map<String, Integer> source, Map<String, Integer> destination,
+                                                  String pasteType) {
+        return Map.of("copyPaste", Map.of("source", source, "destination", destination,
+                "pasteType", pasteType, "pasteOrientation", "NORMAL"));
+    }
+
+    private static Map<String, Integer> gridRange(int sheetId, int startRowIndex, int endRowIndex,
+                                                   int startColumnIndex, int endColumnIndex) {
+        return Map.of("sheetId", sheetId, "startRowIndex", startRowIndex, "endRowIndex", endRowIndex,
+                "startColumnIndex", startColumnIndex, "endColumnIndex", endColumnIndex);
     }
 
     private void verifyHeaders(Consumer<HttpHeaders> auth) {
@@ -129,7 +237,11 @@ final class GoogleSheetsGateway {
     }
 
     private UriComponentsBuilder endpoint(String range) {
-        return UriComponentsBuilder.fromUri(origin).pathSegment("v4", "spreadsheets", spreadsheetId, "values", range);
+        return spreadsheetEndpoint(spreadsheetId).pathSegment("values", range);
+    }
+
+    private UriComponentsBuilder spreadsheetEndpoint(String documentPath) {
+        return UriComponentsBuilder.fromUri(origin).pathSegment("v4", "spreadsheets", documentPath);
     }
 
     private static int findRow(JsonNode ids, String candidateId) {

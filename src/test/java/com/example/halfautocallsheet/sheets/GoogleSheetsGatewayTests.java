@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.example.halfautocallsheet.intake.CandidateOptions;
@@ -28,6 +30,10 @@ class GoogleSheetsGatewayTests {
     void fillsTheFirstPreparedEmptyRowAndSkipsOccupiedRowsAndDuplicates() throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         var sent = new AtomicReference<JsonNode>();
+        var growth = new AtomicReference<JsonNode>();
+        var templateReady = new AtomicBoolean();
+        var expansionFull = new AtomicBoolean();
+        var gridRows = new AtomicInteger(50);
         var prior = new AtomicReference<Object>();
         var availableRow = new AtomicReference<List<String>>(List.of("", "=IF(A9=\"\",\"\",A9)", "=IF(A9=\"\",\"\",A9)"));
         var options = new CandidateOptions("가상 담당자");
@@ -36,7 +42,7 @@ class GoogleSheetsGatewayTests {
                 11, "자격증 여부", 12, "경력 구분", 13, "현재 소속 여부",
                 19, "조건 상세", 25, "정보 전달 동의", 29, "기타 메모").forEach(headers::set);
         Map.of(30, "시작 시기", 31, "활동 시간대", 32, "원하는 지원").forEach(headers::set);
-        server.createContext("/v4/spreadsheets/synthetic/values/", exchange -> {
+        server.createContext("/v4/spreadsheets/synthetic", exchange -> {
             try (exchange) {
                 if (!"Bearer synthetic-auth".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
                     exchange.sendResponseHeaders(401, -1);
@@ -44,7 +50,32 @@ class GoogleSheetsGatewayTests {
                 }
                 var range = exchange.getRequestURI().getPath();
                 Object response;
-                if (range.endsWith(TAB + "A5:AG5")) {
+                if (range.endsWith("/synthetic") && exchange.getRequestMethod().equals("GET")) {
+                    var template = new ArrayList<>(Collections.nCopies(33, Map.<String, Object>of()));
+                    if (templateReady.get()) {
+                        var formula = Map.<String, Object>of("userEnteredValue", Map.of("formulaValue", "=A9"));
+                        var validation = Map.<String, Object>of("dataValidation", Map.of("strict", true));
+                        template.set(0, Map.of("userEnteredValue", Map.of("stringValue", "12345670")));
+                        template.set(1, formula);
+                        template.set(2, formula);
+                        for (int col : List.of(3, 4, 5, 25)) template.set(col, validation);
+                    }
+                    var sheet = Map.of("properties", Map.of("sheetId", 7, "title", "2. 고관여후보자 명부",
+                            "gridProperties", Map.of("rowCount", gridRows.get(), "columnCount", 44)),
+                            "data", List.of(Map.of("rowData", List.of(Map.of("values", template)))));
+                    var batch = growth.get();
+                    var namedRanges = batch == null ? List.of() : List.of(Map.of("name", "HALF_CALL_REGISTRATION_END",
+                            "namedRangeId", "marker-id", "range", batch.path("requests").path(5)
+                                    .path("addNamedRange").path("namedRange").path("range")));
+                    response = Map.of("sheets", List.of(sheet), "namedRanges", namedRanges);
+                } else if (range.endsWith("/synthetic:batchUpdate") && exchange.getRequestMethod().equals("POST")) {
+                    growth.set(JSON.readTree(exchange.getRequestBody()));
+                    response = Map.of();
+                } else if (range.endsWith(TAB + "A10:AG29") && exchange.getRequestMethod().equals("GET")) {
+                    var values = expansionFull.get() ? Collections.nCopies(20, List.of("12345679"))
+                            : List.of(List.of("12345679"));
+                    response = Map.of("range", TAB + "A10:AG29", "values", values);
+                } else if (range.endsWith(TAB + "A5:AG5")) {
                     response = Map.of("range", TAB + "A5:AG5", "values", List.of(headers));
                 } else if (range.endsWith(TAB + "A6:A")) {
                     var id = prior.get();
@@ -54,11 +85,11 @@ class GoogleSheetsGatewayTests {
                         && exchange.getRequestURI().getQuery().contains("valueRenderOption=FORMULA")) {
                     response = Map.of("range", TAB + "A7:AG9", "values", List.of(
                             List.of("12345678"), List.of("", "", "", "작성 중인 행"), availableRow.get()));
-                } else if (range.endsWith(TAB + "A9:AG9") && "PUT".equals(exchange.getRequestMethod())
+                } else if ("PUT".equals(exchange.getRequestMethod())
                         && exchange.getRequestURI().getQuery().contains("valueInputOption=RAW")) {
-                    var row = JSON.readTree(exchange.getRequestBody()).path("values").path(0);
-                    sent.set(row);
-                    response = Map.of("updatedRows", 1, "updatedRange", TAB + "A9:AF9");
+                    var body = JSON.readTree(exchange.getRequestBody());
+                    sent.set(body.path("values").path(0));
+                    response = Map.of("updatedRows", 1, "updatedRange", range.substring(range.indexOf(TAB)));
                 } else {
                     exchange.sendResponseHeaders(404, -1);
                     return;
@@ -106,8 +137,46 @@ class GoogleSheetsGatewayTests {
             prior.set(null);
             // 빈 값으로 보이는 수식도 직접 입력 열에 있으면 그 행을 사용하지 않는다.
             availableRow.set(List.of("", "", "", "=IF(TRUE,\"\",\"\")"));
-            assertThatThrownBy(() -> gateway.register(row, "synthetic-auth")).hasMessageContaining("빈 행이 없습니다");
+            assertThatThrownBy(() -> gateway.register(row, "synthetic-auth")).hasMessageContaining("드롭다운");
             assertThat(sent.get()).isNull();
+            assertThat(growth.get()).isNull();
+
+            templateReady.set(true);
+            var grown = gateway.register(row, "synthetic-auth");
+            assertThat(grown.rowNumber()).isEqualTo(10);
+            var batch = growth.get();
+            var requests = batch.path("requests");
+            assertThat(requests.path(0).path("insertDimension").path("range").path("startIndex").asInt()).isEqualTo(9);
+            assertThat(requests.path(0).path("insertDimension").path("range").path("endIndex").asInt()).isEqualTo(29);
+            assertThat(requests.path(1).path("copyPaste").path("pasteType").stringValue()).isEqualTo("PASTE_FORMAT");
+            assertThat(requests.path(2).path("copyPaste").path("pasteType").stringValue())
+                    .isEqualTo("PASTE_DATA_VALIDATION");
+            for (int index = 3; index <= 4; index++) {
+                var copy = requests.path(index).path("copyPaste");
+                assertThat(copy.path("pasteType").stringValue()).isEqualTo("PASTE_FORMULA");
+                assertThat(copy.path("source").path("startColumnIndex").asInt()).isEqualTo(index - 2);
+                assertThat(copy.path("source").path("endColumnIndex").asInt()).isEqualTo(index - 1);
+            }
+            assertThat(requests.path(5).path("addNamedRange").path("namedRange").path("range").path("endRowIndex").asInt())
+                    .isEqualTo(29);
+            assertThat(sent.get().path(1).isNull()).isTrue();
+
+            var restarted = new GoogleSheetsGateway(
+                    URI.create("http://127.0.0.1:" + server.getAddress().getPort()), "synthetic", 7, 9, options);
+            assertThat(restarted.register(row, "synthetic-auth").rowNumber()).isEqualTo(11);
+            assertThat(growth.get()).isSameAs(batch);
+
+            expansionFull.set(true);
+            assertThat(restarted.register(row, "synthetic-auth").rowNumber()).isEqualTo(30);
+            var markerUpdate = growth.get().path("requests").path(5).path("updateNamedRange").path("namedRange");
+            assertThat(markerUpdate.path("namedRangeId").stringValue()).isEqualTo("marker-id");
+            assertThat(markerUpdate.path("range").path("endRowIndex").asInt()).isEqualTo(49);
+
+            growth.set(null);
+            gridRows.set(9);
+            assertThat(restarted.register(row, "synthetic-auth").rowNumber()).isEqualTo(10);
+            assertThat(growth.get().path("requests").path(0).path("appendDimension").path("length").asInt()).isEqualTo(20);
+            sent.set(null);
 
             var unconfigured = new GoogleSheetsGateway(
                     URI.create("http://127.0.0.1:" + server.getAddress().getPort()), "synthetic", 6, 0, options);
