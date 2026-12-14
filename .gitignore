@@ -54,3 +54,4 @@ application-local.*
 
 # Local per-PC configuration
 /.half-auto-call-sheet/
+/settings.yaml
