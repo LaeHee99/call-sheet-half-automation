@@ -1,7 +1,7 @@
 # Half Auto Call Sheet
 
 1차 상담에서 파악한 항목을 버튼으로 선택하고, 희망 조건과 특이사항만 입력해
-`2. 고관여후보자 명부`에 새 행을 등록합니다. 등록 후 정정은 기존 명부에서 합니다.
+`2. 고관여후보자 명부`의 준비된 빈 행에 등록합니다. 등록 후 정정은 기존 명부에서 합니다.
 
 ## IntelliJ에서 실행
 
@@ -40,6 +40,8 @@ Google Sheets API가 활성화된 프로젝트에 서비스 계정을 만듭니�
 intake:
   mode: google
   google:
+    first-registration-row: 6
+    last-registration-row: 100
     spreadsheet-id: "<테스트 스프레드시트 ID>"
     service-account-key-file: "C:/path/outside/repo/service-account.json"
 ~~~
@@ -47,6 +49,12 @@ intake:
 키 파일 경로는 INTAKE_GOOGLE_SERVICE_ACCOUNT_KEY_FILE 환경 변수로도 설정할 수 있습니다.
 앱을 실행한 뒤 **시트 연결 확인**을 누르고 가상 후보자 한 건을 등록합니다.
 키 경로를 설정하면 브라우저 OAuth 대신 서비스 계정을 사용합니다.
+
+first-registration-row와 last-registration-row에는 수식과 드롭다운이 준비된 첫 행과
+마지막 행을 입력합니다. 예시의 6~100행은 실제 테스트 시트에 맞게 바꿉니다.
+시작 행의 기본값은 6행이며 마지막 행은 등록 전에 설정해야 합니다. 환경 변수
+INTAKE_GOOGLE_FIRST_REGISTRATION_ROW와 INTAKE_GOOGLE_LAST_REGISTRATION_ROW도 지원합니다.
+등록 범위에 빈 행이 없으면 값을 쓰지 않고 오류를 표시합니다.
 
 ## 브라우저 OAuth로 테스트용 구글 시트 연결
 
@@ -68,6 +76,8 @@ intake:
   mode: google
   owners: "가상 담당자 A,가상 담당자 B"
   google:
+    first-registration-row: 6
+    last-registration-row: 100
     spreadsheet-id: "<승인된 테스트 스프레드시트 ID>"
     client-id: "<데스크톱 OAuth 클라이언트 ID>"
     client-secret: "<발급받은 경우 설정>"
@@ -79,9 +89,10 @@ intake:
 운영 모드는 `INTAKE_MODE=google`, 담당자 목록은 `INTAKE_OWNERS`를 사용합니다.
 OAuth 요청과 시트 API는 공식 문서를 따릅니다.
 [Google 데스크톱 앱 OAuth](https://developers.google.com/identity/protocols/oauth2/native-app)
-· [Google Sheets 행 추가](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/append)
+· [Google Sheets 셀 값 갱신](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/update)
 
-- A열에 후보자 ID를 문자열로 쓰고, 기존 A열에서 중복 ID를 찾습니다.
+- 기존 A열 전체에서 중복 ID를 찾습니다. 지정한 등록 범위에서 A열과 직접 입력 열이
+  모두 빈 첫 행의 지정 셀에만 값을 씁니다. 기존 행 추가나 수식·드롭다운 수정은 없습니다.
 - E열은 `매칭 대기`, F열은 `GA 탐색`으로 채웁니다.
 - 콜 담당자는 D열, 희망 조건은 T열, 특이사항은 AD열에 씁니다. L·M·N·Z·AE·AF·AG는
   선택한 값을 씁니다. 후보자 ID와 콜 담당자, 정보 전달 동의(Y/N)는 필수입니다.

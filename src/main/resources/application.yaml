@@ -18,6 +18,8 @@ intake:
   desktop:
     open-browser: ${INTAKE_OPEN_BROWSER:true}
   google:
+    first-registration-row: ${INTAKE_GOOGLE_FIRST_REGISTRATION_ROW:6}
+    last-registration-row: ${INTAKE_GOOGLE_LAST_REGISTRATION_ROW:0}
     service-account-key-file: ${INTAKE_GOOGLE_SERVICE_ACCOUNT_KEY_FILE:}
     spreadsheet-id: ${INTAKE_GOOGLE_SPREADSHEET_ID:}
     client-id: ${INTAKE_GOOGLE_CLIENT_ID:}

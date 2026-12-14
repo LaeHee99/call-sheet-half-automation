@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.example.halfautocallsheet.intake.CandidateOptions;
 import com.example.halfautocallsheet.intake.CandidateRegistration;
@@ -16,6 +17,7 @@ import tools.jackson.databind.JsonNode;
 final class CandidateSheetRowMapper {
 
     private static final int WIDTH = 33; // A ~ AG
+    private static final Set<Integer> AUTO_FILLED_COLUMNS = Set.of(1, 2, 7, 8, 10, 17); // B, C, H, I, K, R
     private final Map<Integer, String> headers = new LinkedHashMap<>();
     private final List<CandidateOptions.Field> fields;
 
@@ -40,6 +42,18 @@ final class CandidateSheetRowMapper {
                         "명부 5행의 머리글을 확인해 주세요. 예상한 열: " + expected.getValue());
             }
         }
+    }
+
+    boolean isAvailable(JsonNode row) {
+        // 자동 채움 수식은 그대로 둔다. 나머지 열에 값이 있으면 작성 중인 행으로 본다.
+        for (int column = 0; column < WIDTH; column++) {
+            var cell = row.path(column);
+            if (!AUTO_FILLED_COLUMNS.contains(column) && !cell.isMissingNode() && !cell.isNull()
+                    && !(cell.isString() && cell.stringValue().isEmpty())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     List<String> cells(CandidateRegistration candidate) {

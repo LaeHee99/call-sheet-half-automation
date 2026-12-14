@@ -25,10 +25,11 @@ class GoogleSheetsGatewayTests {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Test
-    void sendsFixedDefaultsAndOnlySpecifiedCellsAndSkipsAnExistingId() throws Exception {
+    void fillsTheFirstPreparedEmptyRowAndSkipsOccupiedRowsAndDuplicates() throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         var sent = new AtomicReference<JsonNode>();
         var prior = new AtomicReference<Object>();
+        var availableRow = new AtomicReference<List<String>>(List.of("", "=IF(A9=\"\",\"\",A9)", "=IF(A9=\"\",\"\",A9)"));
         var options = new CandidateOptions("가상 담당자");
         var headers = new ArrayList<>(Collections.nCopies(33, ""));
         Map.of(0, "후보자ID(전화번호 뒷 8자리)", 3, "담당자", 4, "매칭 진행 상황", 5, "다음 조치",
@@ -49,11 +50,15 @@ class GoogleSheetsGatewayTests {
                     var id = prior.get();
                     response = id == null ? Map.of("range", TAB + "A6:A")
                             : Map.of("range", TAB + "A6:A", "values", List.of(List.of(), List.of(id)));
-                } else if (range.endsWith(TAB + "A5:A:append") && "POST".equals(exchange.getRequestMethod())
+                } else if (range.endsWith(TAB + "A7:AG9") && "GET".equals(exchange.getRequestMethod())
+                        && exchange.getRequestURI().getQuery().contains("valueRenderOption=FORMULA")) {
+                    response = Map.of("range", TAB + "A7:AG9", "values", List.of(
+                            List.of("12345678"), List.of("", "", "", "작성 중인 행"), availableRow.get()));
+                } else if (range.endsWith(TAB + "A9:AG9") && "PUT".equals(exchange.getRequestMethod())
                         && exchange.getRequestURI().getQuery().contains("valueInputOption=RAW")) {
                     var row = JSON.readTree(exchange.getRequestBody()).path("values").path(0);
                     sent.set(row);
-                    response = Map.of("updates", Map.of("updatedRows", 1, "updatedRange", TAB + "A6:AG6"));
+                    response = Map.of("updatedRows", 1, "updatedRange", TAB + "A9:AF9");
                 } else {
                     exchange.sendResponseHeaders(404, -1);
                     return;
@@ -67,14 +72,14 @@ class GoogleSheetsGatewayTests {
         server.start();
         try {
             var gateway = new GoogleSheetsGateway(URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
-                    "synthetic", options);
+                    "synthetic", 7, 9, options);
             var row = new CandidateRegistration("01234567",
                     Map.of("owner", "가상 담당자", "license", "미보유", "hours", "평일 저녁", "consent", "N"),
                     "재택 선호", "가상 메모");
 
             var added = gateway.register(row, "synthetic-auth");
             assertThat(added.created()).isTrue();
-            assertThat(added.rowNumber()).isEqualTo(6);
+            assertThat(added.rowNumber()).isEqualTo(9);
             var cells = sent.get();
             assertThat(cells.path(0).stringValue()).isEqualTo("01234567");
             assertThat(cells.path(3).stringValue()).isEqualTo("가상 담당자");
@@ -96,6 +101,17 @@ class GoogleSheetsGatewayTests {
             var duplicate = gateway.register(row, "synthetic-auth");
             assertThat(duplicate.created()).isFalse();
             assertThat(duplicate.rowNumber()).isEqualTo(7);
+            assertThat(sent.get()).isNull();
+
+            prior.set(null);
+            // 빈 값으로 보이는 수식도 직접 입력 열에 있으면 그 행을 사용하지 않는다.
+            availableRow.set(List.of("", "", "", "=IF(TRUE,\"\",\"\")"));
+            assertThatThrownBy(() -> gateway.register(row, "synthetic-auth")).hasMessageContaining("빈 행이 없습니다");
+            assertThat(sent.get()).isNull();
+
+            var unconfigured = new GoogleSheetsGateway(
+                    URI.create("http://127.0.0.1:" + server.getAddress().getPort()), "synthetic", 6, 0, options);
+            assertThatThrownBy(() -> unconfigured.register(row, "synthetic-auth")).hasMessageContaining("등록 행 범위");
             assertThat(sent.get()).isNull();
 
             headers.set(25, "잘못된 열");

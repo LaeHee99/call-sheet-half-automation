@@ -34,15 +34,24 @@ final class GoogleSheetsGateway {
     private final URI origin;
     private final String spreadsheetId;
     private final CandidateSheetRowMapper mapper;
+    private final int firstRegistrationRow;
+    private final int lastRegistrationRow;
 
     @Autowired
-    GoogleSheetsGateway(@Value("${intake.google.spreadsheet-id:}") String spreadsheetId, CandidateOptions options) {
-        this(URI.create("https://sheets.googleapis.com"), spreadsheetId.strip(), options);
+    GoogleSheetsGateway(@Value("${intake.google.spreadsheet-id:}") String spreadsheetId,
+                        @Value("${intake.google.first-registration-row:6}") int firstRegistrationRow,
+                        @Value("${intake.google.last-registration-row:0}") int lastRegistrationRow,
+                        CandidateOptions options) {
+        this(URI.create("https://sheets.googleapis.com"), spreadsheetId.strip(),
+                firstRegistrationRow, lastRegistrationRow, options);
     }
 
-    GoogleSheetsGateway(URI origin, String spreadsheetId, CandidateOptions options) {
+    GoogleSheetsGateway(URI origin, String spreadsheetId, int firstRegistrationRow, int lastRegistrationRow,
+                        CandidateOptions options) {
         this.origin = origin;
         this.spreadsheetId = spreadsheetId;
+        this.firstRegistrationRow = firstRegistrationRow;
+        this.lastRegistrationRow = lastRegistrationRow;
         this.mapper = new CandidateSheetRowMapper(options);
     }
 
@@ -66,21 +75,40 @@ final class GoogleSheetsGateway {
             if (row >= 6) {
                 return new CandidateRoster.Result(false, row);
             }
-            // A열을 기준으로 마지막 등록 행을 찾고, 실제로 보낼 값은 한 행에 모아서 추가한다.
-            var url = endpoint(TAB + "A5:A:append").queryParam("valueInputOption", "RAW")
-                    .queryParam("insertDataOption", "INSERT_ROWS").build().encode().toUri();
-            var response = http.post().uri(url).headers(auth).contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("majorDimension", "ROWS", "values", List.of(mapper.cells(candidate))))
+            if (firstRegistrationRow < 6 || lastRegistrationRow < firstRegistrationRow) {
+                throw new GoogleProblem(HttpStatus.SERVICE_UNAVAILABLE,
+                        "구글 시트의 기존 등록 행 범위를 설정해 주세요.");
+            }
+
+            int availableRow = findAvailableRow(auth);
+            String range = TAB + "A" + availableRow + ":AG" + availableRow;
+            var url = endpoint(range).queryParam("valueInputOption", "RAW").build().encode().toUri();
+            var response = http.put().uri(url).headers(auth).contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("range", range, "majorDimension", "ROWS", "values", List.of(mapper.cells(candidate))))
                     .retrieve().onStatus(code -> !code.is2xxSuccessful(),
                             (request, failed) -> { throw responseError(failed.getStatusCode().value()); })
                     .body(JsonNode.class);
-            return new CandidateRoster.Result(true, updatedRow(response));
+            verifyUpdatedRow(response, availableRow);
+            return new CandidateRoster.Result(true, availableRow);
         } catch (RestClientException exception) {
-            // 응답을 못 받은 추가 요청은 성공했을 수도 있어 자동 재전송하지 않는다.
+            // 응답을 못 받은 쓰기 요청은 성공했을 수도 있어 자동 재전송하지 않는다.
             // 사용자가 다시 등록하면 먼저 A열을 조회한다.
             throw new GoogleProblem(HttpStatus.BAD_GATEWAY,
                     "구글 시트의 응답을 확인하지 못했습니다. 다시 등록하면 중복을 먼저 확인합니다.");
         }
+    }
+
+    private int findAvailableRow(Consumer<HttpHeaders> auth) {
+        String range = TAB + "A" + firstRegistrationRow + ":AG" + lastRegistrationRow;
+        // 표시 값이 빈 문자열인 수식도 보호하려고 수식 자체를 읽는다.
+        var rows = read(range, "FORMULA", auth);
+        for (int index = 0; index <= lastRegistrationRow - firstRegistrationRow; index++) {
+            if (mapper.isAvailable(rows.path(index))) {
+                return firstRegistrationRow + index;
+            }
+        }
+        throw new GoogleProblem(HttpStatus.UNPROCESSABLE_CONTENT,
+                "등록 범위에 빈 행이 없습니다. 수식과 드롭다운을 준비한 행을 등록 범위에 포함해 주세요.");
     }
 
     private void verifyHeaders(Consumer<HttpHeaders> auth) {
@@ -123,18 +151,14 @@ final class GoogleSheetsGateway {
         return -1;
     }
 
-    private static int updatedRow(JsonNode response) {
-        var updates = response == null ? null : response.path("updates");
-        String range = updates == null ? null : updates.path("updatedRange").stringValue(null);
-        if (range != null && updates.path("updatedRows").asInt(0) == 1) {
+    private static void verifyUpdatedRow(JsonNode response, int expectedRow) {
+        String range = response == null ? null : response.path("updatedRange").stringValue(null);
+        if (range != null && response.path("updatedRows").asInt(0) == 1) {
             var row = ROW_RANGE.matcher(range);
-            if (row.find() && (row.group(2) == null || row.group(1).equals(row.group(2)))) {
-                try {
-                    int rowNumber = Integer.parseInt(row.group(1));
-                    if (rowNumber >= 6) return rowNumber;
-                } catch (NumberFormatException ignored) {
-                    // 잘못된 범위 응답도 성공으로 표시하지 않는다.
-                }
+            String expected = Integer.toString(expectedRow);
+            if (row.find() && expected.equals(row.group(1))
+                    && (row.group(2) == null || expected.equals(row.group(2)))) {
+                return;
             }
         }
         throw new GoogleProblem(HttpStatus.BAD_GATEWAY,

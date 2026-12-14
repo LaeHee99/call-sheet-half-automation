@@ -109,7 +109,7 @@ class GoogleRegistrationFlowTests {
         @Bean
         @Primary
         GoogleSheetsGateway fakeSheets(FakeGoogle google, CandidateOptions options) {
-            return new GoogleSheetsGateway(google.origin, "test-sheet", options);
+            return new GoogleSheetsGateway(google.origin, "test-sheet", 6, 6, options);
         }
     }
 
@@ -152,10 +152,12 @@ class GoogleRegistrationFlowTests {
                         var row = savedRow.get();
                         result = row == null ? Map.of("range", TAB + "A6:A")
                                 : Map.of("range", TAB + "A6:A", "values", List.of(List.of(row.path(0).stringValue())));
-                    } else if (range.endsWith(TAB + "A5:A:append") && exchange.getRequestMethod().equals("POST")) {
+                    } else if (range.endsWith(TAB + "A6:AG6") && exchange.getRequestMethod().equals("GET")) {
+                        result = Map.of("range", TAB + "A6:AG6");
+                    } else if (range.endsWith(TAB + "A6:AG6") && exchange.getRequestMethod().equals("PUT")) {
                         additions.incrementAndGet();
                         savedRow.set(json.readTree(exchange.getRequestBody()).path("values").path(0));
-                        result = Map.of("updates", Map.of("updatedRows", 1, "updatedRange", TAB + "A6:AG6"));
+                        result = Map.of("updatedRows", 1, "updatedRange", TAB + "A6:AG6");
                     } else {
                         exchange.sendResponseHeaders(404, -1);
                         return;
