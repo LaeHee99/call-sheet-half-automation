@@ -26,9 +26,9 @@ button, input, textarea { font: inherit; }
 .badge { padding: .35rem .7rem; border-radius: 100px; background: var(--brand-soft); color: var(--brand-deep); font-size: .8rem; white-space: nowrap; }
 form { display: grid; gap: 1rem; }
 .panel { background: var(--paper); border: 1px solid var(--line); border-radius: .85rem; padding: 1.4rem; }
+.script-full-width { grid-column: 1 / -1; }
 .panel h2 { font-size: 1.1rem; margin-bottom: .95rem; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.65rem; }
-.form-grid.notes { padding-top: 1.05rem; margin-top: 1.05rem; border-top: 1px solid var(--line); }
 fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 legend, label[for] { color: var(--ink); font-size: .95rem; font-weight: 650; }
 legend { padding: 0; }
@@ -77,10 +77,6 @@ button:disabled { cursor: default; opacity: .58; }
   .chip span { min-height: 2.75rem; }
 }
 
-.call-details { margin-top: 1.05rem; border-top: 1px solid var(--line); padding-top: .85rem; }
-.call-details summary { cursor: pointer; color: var(--brand-deep); font-weight: 650; }
-.call-details summary span { margin-inline-start: .5rem; color: var(--muted); font-size: .78rem; font-weight: 400; }
-.call-details[open] .form-grid { margin-top: .75rem; }
 .call-record { margin-top: 1rem; }
 .record-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .55rem; }
 .record-header h2 { margin-bottom: .2rem; }

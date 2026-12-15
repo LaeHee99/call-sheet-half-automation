@@ -8,11 +8,10 @@ const exitButton = document.getElementById('exit');
 const connectLink = document.getElementById('google-connect');
 const checkSheet = document.getElementById('check-sheet');
 const candidateId = document.getElementById('candidate-id');
-const groupContainers = {
+const choiceSlots = new Map([...form.querySelectorAll('[data-choice-field]')]
+  .map(slot => [slot.dataset.choiceField, slot]));
 
-  consent: document.getElementById('consent-fields')
-};
-const choices = document.getElementById('choice-fields');
+
 
 let registrationAllowed = false;
 let submitting = false;
@@ -71,6 +70,8 @@ function clearErrors() {
 }
 
 function renderField(field) {
+  const container = choiceSlots.get(field.key);
+  if (!container) return;
   const section = document.createElement('fieldset');
   const legend = document.createElement('legend');
   legend.textContent = field.label;
@@ -101,7 +102,7 @@ function renderField(field) {
   error.id = 'error-' + field.key;
   error.dataset.error = field.key;
   section.append(legend, options, error);
-  (groupContainers[field.key] ?? choices).append(section);
+  container.append(section);
 }
 
 const recordText = document.getElementById('record-text');
