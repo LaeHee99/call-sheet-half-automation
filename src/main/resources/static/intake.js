@@ -128,20 +128,19 @@ const recordText = document.getElementById('record-text');
 const recordState = document.getElementById('record-state');
 const copyRecord = document.getElementById('copy-record');
 const copyResult = document.getElementById('copy-result');
-const callDetails = [...form.querySelectorAll('[data-call-field]')];
+const matchingInput = document.getElementById('call-matching');
 
 function callRecord(values) {
-  const details = Object.fromEntries(callDetails.map(input => [input.dataset.callField, input.value.trim()]));
-  // 시작 시기는 앞서 확인한 GA 매칭 시점에만 사용한다. 참여 의사를 따로 추정하지 않는다.
+  // 참여의사는 활동 시작 시점 그대로, GA 매칭은 별도 입력이 있으면 그 값을 사용한다.
   const start = values.get('start');
   const match = start === '바로' ? '바로 가능' : start;
   const rows = [
     ['기대 수익', values.get('earnings')],
     ['근무가능', values.get('hours')],
-    ['참여의사', details.willingness],
+    ['참여의사', start],
     ['자격증 유무', values.get('license')],
     ['조건', values.get('conditions')],
-    ['GA 매칭', details.matching || match],
+    ['GA 매칭', matchingInput.value.trim() || match],
     ['통화 가능 시간대', values.get('phone')],
     ['미팅 가능 시간대', values.get('meeting')],
     ['이동 가능 범위', values.get('area')],
@@ -163,7 +162,7 @@ function showCallRecord(text, label, canCopy) {
 function refreshCallRecord() {
   const values = new FormData(form);
   const hasInput = [...values].some(([key, value]) => key !== 'owner' && value.trim())
-    || callDetails.some(input => input.value.trim());
+    || matchingInput.value.trim();
   showCallRecord(callRecord(values), hasInput ? '현재 입력 중인 통화 기록' : '입력한 내용으로 통화 기록을 만듭니다.', hasInput);
 }
 
@@ -191,7 +190,7 @@ form.addEventListener('submit', async event => {
   if (submit.disabled) return;
   clearErrors();
   const values = new FormData(form);
-  // 참여의사와 GA 매칭 세부 시점은 복사용으로만 사용한다.
+  // GA 매칭 세부 시점은 복사용으로만 사용한다.
   const submittedRecord = callRecord(values);
   const submittedRevision = formRevision;
   const {candidateId: candidate, conditions, ...selections} = Object.fromEntries(values);
@@ -278,7 +277,7 @@ checkSheet.addEventListener('click', async () => {
 
 exitButton.addEventListener('click', async () => {
   const dirty = candidateId.value || form.querySelector('input:checked') || form.conditions.value || form.considerations?.value
-    || callDetails.some(input => input.value.trim());
+    || matchingInput.value.trim();
   if (dirty && !window.confirm('입력 중인 내용이 있습니다. 프로그램을 종료할까요?')) return;
   try {
     const response = await fetch('./api/desktop/shutdown', {
