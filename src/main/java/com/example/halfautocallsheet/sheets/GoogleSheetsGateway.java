@@ -147,8 +147,9 @@ final class GoogleSheetsGateway {
         if (marker != null) {
             var markedRange = marker.path("range");
             int markedEnd = markedRange.path("endRowIndex").asInt();
+            // Google omits sheetId in a named GridRange when it is zero.
             if (markedEnd < firstRegistrationRow || markedEnd > gridRows
-                    || markedRange.path("sheetId").asInt(-1) != sheetId
+                    || markedRange.path("sheetId").asInt(0) != sheetId
                     || markedRange.path("startRowIndex").asInt(-1) != markedEnd - 1
                     || !marker.path("namedRangeId").isString()) {
                 throw new GoogleProblem(HttpStatus.BAD_GATEWAY, "자동으로 보충한 명부 행의 범위를 확인하지 못했습니다.");

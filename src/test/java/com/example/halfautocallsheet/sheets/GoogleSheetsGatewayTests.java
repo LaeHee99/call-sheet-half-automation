@@ -60,13 +60,18 @@ class GoogleSheetsGatewayTests {
                         template.set(2, formula);
                         for (int col : List.of(3, 4, 5, 25)) template.set(col, validation);
                     }
-                    var sheet = Map.of("properties", Map.of("sheetId", 7, "title", "2. 고관여후보자 명부",
+                    var sheet = Map.of("properties", Map.of("sheetId", 0, "title", "2. 고관여후보자 명부",
                             "gridProperties", Map.of("rowCount", gridRows.get(), "columnCount", 44)),
                             "data", List.of(Map.of("rowData", List.of(Map.of("values", template)))));
                     var batch = growth.get();
-                    var namedRanges = batch == null ? List.of() : List.of(Map.of("name", "HALF_CALL_REGISTRATION_END",
-                            "namedRangeId", "marker-id", "range", batch.path("requests").path(5)
-                                    .path("addNamedRange").path("namedRange").path("range")));
+                    var markedRange = batch == null ? null : batch.path("requests").path(5)
+                            .path("addNamedRange").path("namedRange").path("range");
+                    // Google returns GridRange without sheetId for the sheet whose ID is zero.
+                    var namedRanges = markedRange == null ? List.of() : List.of(Map.of(
+                            "name", "HALF_CALL_REGISTRATION_END", "namedRangeId", "marker-id", "range", Map.of(
+                                    "startRowIndex", markedRange.path("startRowIndex").asInt(),
+                                    "endRowIndex", markedRange.path("endRowIndex").asInt(),
+                                    "startColumnIndex", 0, "endColumnIndex", 1)));
                     response = Map.of("sheets", List.of(sheet), "namedRanges", namedRanges);
                 } else if (range.endsWith("/synthetic:batchUpdate") && exchange.getRequestMethod().equals("POST")) {
                     growth.set(JSON.readTree(exchange.getRequestBody()));
