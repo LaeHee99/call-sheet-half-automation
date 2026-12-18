@@ -72,6 +72,25 @@ function clearErrors() {
 function renderField(field) {
   const container = choiceSlots.get(field.key);
   if (!container) return;
+  if (field.maxLength > 0) {
+    const label = document.createElement('label');
+    label.htmlFor = field.key;
+    label.textContent = field.label;
+    const input = document.createElement(field.maxLength === 100 ? 'textarea' : 'input');
+    if (input instanceof HTMLTextAreaElement) input.rows = 3;
+    else input.type = 'text';
+    input.id = field.key;
+    input.name = field.key;
+    input.maxLength = field.maxLength;
+    input.placeholder = field.maxLength + '자 이내';
+    input.setAttribute('aria-describedby', 'error-' + field.key);
+    const error = document.createElement('p');
+    error.id = 'error-' + field.key;
+    error.className = 'field-error';
+    error.dataset.error = field.key;
+    container.append(label, input, error);
+    return;
+  }
   const section = document.createElement('fieldset');
   const legend = document.createElement('legend');
   legend.textContent = field.label;
@@ -116,16 +135,18 @@ function callRecord(values) {
   // 시작 시기는 앞서 확인한 GA 매칭 시점에만 사용한다. 참여 의사를 따로 추정하지 않는다.
   const start = values.get('start');
   const match = start === '바로' ? '바로 가능' : start;
+  const conditions = [values.get('conditions')?.trim(), values.get('considerations')?.trim()]
+    .filter(Boolean).join(' / ');
   const rows = [
-    ['기대 수익', details.earnings],
-    ['근무가능', details.availability || values.get('hours')],
+    ['기대 수익', details.earnings || values.get('earnings')],
+    ['근무가능', values.get('hours')],
     ['참여의사', details.willingness],
-    ['자격증 유무', details.license || values.get('license')],
-    ['조건', values.get('conditions')],
+    ['자격증 유무', values.get('license')],
+    ['조건', conditions],
     ['GA 매칭', details.matching || match],
-    ['통화 가능 시간대', details.phone],
-    ['미팅 가능 시간대', details.meeting],
-    ['이동 가능 범위', details.area],
+    ['통화 가능 시간대', values.get('phone')],
+    ['미팅 가능 시간대', values.get('meeting')],
+    ['이동 가능 범위', values.get('area')],
     ['특이사항', values.get('notes')]
   ];
   return rows.map(([label, value]) => {

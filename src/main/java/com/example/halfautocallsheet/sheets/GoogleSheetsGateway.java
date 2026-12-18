@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
 
 import com.example.halfautocallsheet.intake.CandidateOptions;
 import com.example.halfautocallsheet.intake.CandidateRegistration;
@@ -32,8 +31,8 @@ final class GoogleSheetsGateway {
     private static final String TAB = "'" + SHEET_TITLE + "'!";
     private static final String CAPACITY_RANGE = "HALF_CALL_REGISTRATION_END";
     private static final int GROWTH_ROWS = 20;
-    private static final int ROSTER_COLUMNS = 44; // A ~ AR
-    private static final Pattern ROW_RANGE = Pattern.compile("!A([0-9]+)(?::[A-Z]+([0-9]+))?$");
+    private static final int ROSTER_COLUMNS = CandidateSheetRowMapper.WIDTH; // A ~ AY
+
 
     private final RestClient http = GoogleHttp.create();
     private final URI origin;
@@ -89,14 +88,7 @@ final class GoogleSheetsGateway {
             if (availableRow < 0) {
                 availableRow = findOrPrepareMoreRows(auth);
             }
-            String range = TAB + "A" + availableRow + ":AG" + availableRow;
-            var url = endpoint(range).queryParam("valueInputOption", "RAW").build().encode().toUri();
-            var response = http.put().uri(url).headers(auth).contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("range", range, "majorDimension", "ROWS", "values", List.of(mapper.cells(candidate))))
-                    .retrieve().onStatus(code -> !code.is2xxSuccessful(),
-                            (request, failed) -> { throw responseError(failed.getStatusCode().value()); })
-                    .body(JsonNode.class);
-            verifyUpdatedRow(response, availableRow);
+            writeCandidate(availableRow, candidate, auth);
             return new CandidateRoster.Result(true, availableRow);
         } catch (RestClientException exception) {
             // 응답을 못 받은 쓰기 요청은 성공했을 수도 있어 자동 재전송하지 않는다.
@@ -106,8 +98,48 @@ final class GoogleSheetsGateway {
         }
     }
 
+    private void writeCandidate(int row, CandidateRegistration candidate, Consumer<HttpHeaders> auth) {
+        var url = spreadsheetEndpoint(spreadsheetId)
+                .queryParam("fields", "sheets(properties(sheetId,title))")
+                .queryParam("ranges", TAB + "A5")
+                .build().encode().toUri();
+        var document = http.get().uri(url).headers(auth).retrieve()
+                .onStatus(code -> !code.is2xxSuccessful(),
+                        (request, failed) -> { throw responseError(failed.getStatusCode().value()); })
+                .body(JsonNode.class);
+        var sheet = document == null ? null : document.path("sheets").valueStream()
+                .filter(item -> SHEET_TITLE.equals(item.path("properties").path("title").stringValue(null)))
+                .findFirst().orElse(null);
+        if (sheet == null || !sheet.path("properties").path("sheetId").isIntegralNumber()) {
+            throw new GoogleProblem(HttpStatus.BAD_GATEWAY, "등록 탭의 정보를 확인하지 못했습니다.");
+        }
+
+        int sheetId = sheet.path("properties").path("sheetId").asInt();
+        var cells = mapper.cells(candidate);
+        var requests = new ArrayList<Map<String, Object>>();
+        for (int column = 0; column < cells.size(); column++) {
+            String value = cells.get(column);
+            if (value == null) continue;
+            // 값만 갱신한다. 기존 숫자·텍스트 서식과 드롭다운을 함께 보존한다.
+            requests.add(Map.of("updateCells", Map.of(
+                    "start", Map.of("sheetId", sheetId, "rowIndex", row - 1, "columnIndex", column),
+                    "rows", List.of(Map.of("values", List.of(Map.of("userEnteredValue", Map.of("stringValue", value))))),
+                    "fields", "userEnteredValue")));
+        }
+        var response = http.post()
+                .uri(spreadsheetEndpoint(spreadsheetId + ":batchUpdate").build().encode().toUri()).headers(auth)
+                .contentType(MediaType.APPLICATION_JSON).body(Map.of("requests", requests))
+                .retrieve().onStatus(code -> !code.is2xxSuccessful(),
+                        (request, failed) -> { throw responseError(failed.getStatusCode().value()); })
+                .body(JsonNode.class);
+        if (response == null || response.path("replies").size() != requests.size()) {
+            throw new GoogleProblem(HttpStatus.BAD_GATEWAY,
+                    "등록 행을 확인하지 못했습니다. 다시 등록하면 중복을 먼저 확인합니다.");
+        }
+    }
+
     private int findAvailableRow(int firstRow, int lastRow, Consumer<HttpHeaders> auth) {
-        String range = TAB + "A" + firstRow + ":AG" + lastRow;
+        String range = TAB + "A" + firstRow + ":AY" + lastRow;
         // 표시 값이 빈 문자열인 수식도 보호하려고 수식 자체를 읽는다.
         var rows = read(range, "FORMULA", auth);
         for (int index = 0; index <= lastRow - firstRow; index++) {
@@ -162,12 +194,12 @@ final class GoogleSheetsGateway {
         }
 
         var templateCells = sheet.path("data").path(0).path("rowData").path(0).path("values");
-        if (columns < 33 || gridRows < boundary
+        if (columns < CandidateSheetRowMapper.WIDTH || gridRows < boundary
                 || !templateCells.path(1).path("userEnteredValue").path("formulaValue").isString()
                 || !templateCells.path(2).path("userEnteredValue").path("formulaValue").isString()
-                || List.of(3, 4, 5, 25).stream().anyMatch(col -> !templateCells.path(col).path("dataValidation").isObject())) {
+                || List.of(3, 4, 5, 13, 21).stream().anyMatch(col -> !templateCells.path(col).path("dataValidation").isObject())) {
             throw new GoogleProblem(HttpStatus.UNPROCESSABLE_CONTENT,
-                    "등록 범위 마지막 행의 B·C 수식과 D·E·F·Z 드롭다운을 확인해 주세요.");
+                    "등록 범위 마지막 행의 B·C 수식과 D·E·F·N·V 드롭다운을 확인해 주세요.");
         }
 
         int count = boundary == gridRows ? GROWTH_ROWS : Math.min(GROWTH_ROWS, gridRows - boundary);
@@ -185,7 +217,7 @@ final class GoogleSheetsGateway {
         requests.add(copyPaste(source, destination, "PASTE_DATA_VALIDATION"));
         // 수식이 있는 자동 채움 칸만 복제한다. 후보자 값이나 직접 입력 칸은 복제하지 않는다.
         for (int column = 0; column < columns; column++) {
-            if (mapper.isAutoFilledColumn(column)
+            if (mapper.isTemplateFormulaColumn(column)
                     && templateCells.path(column).path("userEnteredValue").path("formulaValue").isString()) {
                 requests.add(copyPaste(gridRange(sheetId, lastRegistrationRow - 1, lastRegistrationRow, column, column + 1),
                         gridRange(sheetId, boundary, newEnd, column, column + 1), "PASTE_FORMULA"));
@@ -221,7 +253,7 @@ final class GoogleSheetsGateway {
     }
 
     private void verifyHeaders(Consumer<HttpHeaders> auth) {
-        mapper.verifyHeaders(read(TAB + "A5:AG5", "FORMATTED_VALUE", auth).path(0));
+        mapper.verifyHeaders(read(TAB + "A5:AY5", "FORMATTED_VALUE", auth).path(0));
     }
 
     private JsonNode read(String range, String render, Consumer<HttpHeaders> auth) {
@@ -262,20 +294,6 @@ final class GoogleSheetsGateway {
             row++;
         }
         return -1;
-    }
-
-    private static void verifyUpdatedRow(JsonNode response, int expectedRow) {
-        String range = response == null ? null : response.path("updatedRange").stringValue(null);
-        if (range != null && response.path("updatedRows").asInt(0) == 1) {
-            var row = ROW_RANGE.matcher(range);
-            String expected = Integer.toString(expectedRow);
-            if (row.find() && expected.equals(row.group(1))
-                    && (row.group(2) == null || expected.equals(row.group(2)))) {
-                return;
-            }
-        }
-        throw new GoogleProblem(HttpStatus.BAD_GATEWAY,
-                "등록 행을 확인하지 못했습니다. 다시 등록하면 중복을 먼저 확인합니다.");
     }
 
     private static GoogleProblem responseError(int status) {

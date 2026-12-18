@@ -16,8 +16,9 @@ import tools.jackson.databind.JsonNode;
 
 final class CandidateSheetRowMapper {
 
-    private static final int WIDTH = 33; // A ~ AG
-    private static final Set<Integer> AUTO_FILLED_COLUMNS = Set.of(1, 2, 7, 8, 10, 17); // B, C, H, I, K, R
+    static final int WIDTH = 51; // A ~ AY
+    private static final int START_COLUMN = 13; // N: 템플릿 수식이 있어도 상담에서 선택한 값으로 갱신 가능
+    private static final Set<Integer> AUTO_FILLED_COLUMNS = Set.of(1, 2, 6, 8, 12, 28, 31); // B, C, G, I, M, AC, AF
     private final Map<Integer, String> headers = new LinkedHashMap<>();
     private final List<CandidateOptions.Field> fields;
 
@@ -26,8 +27,17 @@ final class CandidateSheetRowMapper {
         headers.put(0, "후보자ID");
         headers.put(4, "매칭 진행 상황");
         headers.put(5, "다음 조치");
-        headers.put(19, "조건 상세");
-        headers.put(29, "기타 메모");
+        headers.put(16, "희망 조건");
+        headers.put(39, "기타 메모");
+        headers.put(1, "이름");
+        headers.put(2, "연락처");
+        headers.put(6, "상담날짜");
+        headers.put(8, "거주지");
+        headers.put(12, "활동 형태");
+        headers.put(28, "신청일");
+        headers.put(31, "시작 희망 시점");
+        headers.put(40, "소재명");
+        headers.put(50, "케어 매칭(자동)");
         fields.forEach(field -> headers.put(field.column(), field.label()));
     }
 
@@ -45,15 +55,21 @@ final class CandidateSheetRowMapper {
     }
 
     boolean isAutoFilledColumn(int column) {
-        return column >= WIDTH || AUTO_FILLED_COLUMNS.contains(column); // AH ~ AR도 자동 채움
+        return column >= 40 || AUTO_FILLED_COLUMNS.contains(column); // AO ~ AY도 자동 채움
+    }
+
+    boolean isTemplateFormulaColumn(int column) {
+        return column == START_COLUMN || isAutoFilledColumn(column);
     }
 
     boolean isAvailable(JsonNode row) {
         // 자동 채움 수식은 그대로 둔다. 나머지 열에 값이 있으면 작성 중인 행으로 본다.
         for (int column = 0; column < WIDTH; column++) {
             var cell = row.path(column);
-            if (!isAutoFilledColumn(column) && !cell.isMissingNode() && !cell.isNull()
-                    && !(cell.isString() && cell.stringValue().isEmpty())) {
+            boolean empty = cell.isMissingNode() || cell.isNull()
+                    || (cell.isString() && cell.stringValue().isEmpty());
+            boolean startFormula = column == START_COLUMN && cell.isString() && cell.stringValue().startsWith("=");
+            if (!isAutoFilledColumn(column) && !empty && !startFormula) {
                 return false;
             }
         }
@@ -66,8 +82,8 @@ final class CandidateSheetRowMapper {
         row.set(0, candidate.candidateId());
         row.set(4, "매칭 대기");
         row.set(5, "GA 탐색");
-        row.set(19, blankToNull(candidate.conditions()));
-        row.set(29, blankToNull(candidate.notes()));
+        row.set(16, blankToNull(candidate.conditions()));
+        row.set(39, blankToNull(candidate.notes()));
         for (var field : fields) {
             row.set(field.column(), candidate.selections().get(field.key()));
         }

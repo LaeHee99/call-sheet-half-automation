@@ -42,76 +42,26 @@
           </div>
         </div>
       </section>
-      <section class="panel" aria-labelledby="availability-heading">
-        <h2 id="availability-heading">기대 수익과 활동 가능 시간</h2>
+      <section class="panel" aria-labelledby="choices-heading">
+        <h2 id="choices-heading">상담 내용</h2>
         <div class="form-grid">
-          <div>
-            <label for="call-earnings">기대 수익</label>
-            <input id="call-earnings" data-call-field="earnings" type="text" maxlength="160" placeholder="예: 100만원 이상">
-          </div>
+          <div class="script-full-width" data-choice-field="earnings"></div>
           <div data-choice-field="hours"></div>
-          <div>
-            <label for="call-availability">근무가능 세부 시간</label>
-            <input id="call-availability" data-call-field="availability" type="text" maxlength="160"
-                   placeholder="예: 평일 18시 이후, 주말 오후">
-          </div>
+          <div data-choice-field="employment"></div>
           <div data-choice-field="start"></div>
-          <div>
-            <label for="call-matching">GA 매칭 세부 시점</label>
-            <input id="call-matching" data-call-field="matching" type="text" maxlength="160"
-                   placeholder="예: 시험 끝나고 가능">
-          </div>
-          <div>
-            <label for="call-willingness">참여의사</label>
-            <input id="call-willingness" data-call-field="willingness" type="text" maxlength="160"
-                   placeholder="예: 업무 조건 확인 후 결정">
-          </div>
-        </div>
-      </section>
-      <section class="panel" aria-labelledby="experience-heading">
-        <h2 id="experience-heading">보험 경력과 자격증</h2>
-        <div class="form-grid">
           <div data-choice-field="experience"></div>
           <div data-choice-field="license"></div>
-          <div>
-            <label for="call-license">자격증 유무 세부 내용</label>
-            <input id="call-license" data-call-field="license" type="text" maxlength="160" placeholder="예: 없음(준비중)">
-          </div>
-          <div data-choice-field="affiliation"></div>
-        </div>
-      </section>
-      <section class="panel" aria-labelledby="preferences-heading">
-        <h2 id="preferences-heading">희망 조건과 이동 가능 범위</h2>
-        <div class="form-grid">
+          <div data-choice-field="currentAgent"></div>
           <div>
             <label for="conditions">희망 조건</label>
-            <textarea id="conditions" name="conditions" maxlength="1500" rows="3"
-                      placeholder="예: 재택 위주, 본사 방문은 월 1회 가능"></textarea>
+            <textarea id="conditions" name="conditions" maxlength="100" rows="3"
+                      placeholder="예: 재택 위주, 본사 방문 월 1회 이내"></textarea>
             <p class="field-error" data-error="conditions"></p>
           </div>
-          <div data-choice-field="support"></div>
-          <div>
-            <label for="call-area">이동 가능 범위</label>
-            <input id="call-area" data-call-field="area" type="text" maxlength="160" placeholder="예: 인천, 부천">
-          </div>
-        </div>
-      </section>
-      <section class="panel" aria-labelledby="follow-up-heading">
-        <h2 id="follow-up-heading">미팅과 재연락 시간</h2>
-        <div class="form-grid">
-          <div>
-            <label for="call-meeting">미팅 가능 시간대</label>
-            <input id="call-meeting" data-call-field="meeting" type="text" maxlength="160" placeholder="예: 평일 오후 6시 이후">
-          </div>
-          <div>
-            <label for="call-phone">통화 가능 시간대</label>
-            <input id="call-phone" data-call-field="phone" type="text" maxlength="160" placeholder="예: 평일 15:30쯤">
-          </div>
-        </div>
-      </section>
-      <section class="panel" aria-labelledby="closing-heading">
-        <h2 id="closing-heading">마무리</h2>
-        <div class="form-grid">
+          <div data-choice-field="considerations"></div>
+          <div data-choice-field="area"></div>
+          <div data-choice-field="meeting"></div>
+          <div data-choice-field="phone"></div>
           <div class="script-full-width">
             <label for="notes">특이사항</label>
             <textarea id="notes" name="notes" maxlength="1500" rows="3"
@@ -119,6 +69,25 @@
             <p class="field-error" data-error="notes"></p>
           </div>
         </div>
+        <details class="call-details">
+          <summary>통화 기록 추가 입력</summary>
+          <div class="form-grid">
+            <div>
+              <label for="call-earnings">기대 수익 세부 내용</label>
+              <input id="call-earnings" data-call-field="earnings" type="text" maxlength="160" placeholder="예: 100만원 이상">
+            </div>
+            <div>
+              <label for="call-willingness">참여의사</label>
+              <input id="call-willingness" data-call-field="willingness" type="text" maxlength="160"
+                     placeholder="예: 최대한 빠르게 시작 희망">
+            </div>
+            <div>
+              <label for="call-matching">GA 매칭 세부 시점</label>
+              <input id="call-matching" data-call-field="matching" type="text" maxlength="160"
+                     placeholder="예: 시험 끝나고 가능">
+            </div>
+          </div>
+        </details>
       </section>
       <section class="actions" aria-label="등록">
         <div data-choice-field="consent"></div>

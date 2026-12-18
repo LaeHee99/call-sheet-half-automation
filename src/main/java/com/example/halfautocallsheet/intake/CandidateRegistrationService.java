@@ -31,6 +31,13 @@ final class CandidateRegistrationService {
                 } else {
                     accepted.put(field.key(), owner);
                 }
+            } else if (field.maxLength() > 0) {
+                String text = trim(choice);
+                if (text.length() > field.maxLength()) {
+                    invalid.put(field.key(), field.label() + "은 " + field.maxLength() + "자까지 입력할 수 있습니다.");
+                } else if (!text.isEmpty()) {
+                    accepted.put(field.key(), text);
+                }
             } else if (choice == null) {
                 if (field.required() || selected.containsKey(field.key())) {
                     invalid.put(field.key(), field.label() + " 선택값을 확인해 주세요.");

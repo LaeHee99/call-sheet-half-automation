@@ -44,7 +44,7 @@ final class CandidateController {
     @GetMapping("/options")
     FormOptions options() {
         var fields = options.fields().stream()
-                .map(field -> new FieldOption(field.key(), field.label(), field.required(), field.choices()))
+                .map(field -> new FieldOption(field.key(), field.label(), field.required(), field.choices(), field.maxLength()))
                 .toList();
         return new FormOptions(roster.mode(), desktop, runId, fields);
     }
@@ -78,12 +78,12 @@ final class CandidateController {
     record RegisterRequest(
             @NotBlank(message = "후보자 ID를 입력해 주세요.")
             @Pattern(regexp = "[0-9]{8}", message = "후보자 ID는 숫자 8자리여야 합니다.") String candidateId,
-            @Size(max = 8, message = "선택 항목 수를 확인해 주세요.") Map<String, String> selections,
-            @Size(max = 1500, message = "희망 조건은 1,500자까지 입력할 수 있습니다.") String conditions,
+            @Size(max = 13, message = "입력 항목 수를 확인해 주세요.") Map<String, String> selections,
+            @Size(max = 100, message = "희망 조건은 100자까지 입력할 수 있습니다.") String conditions,
             @Size(max = 1500, message = "특이사항은 1,500자까지 입력할 수 있습니다.") String notes) {
     }
 
-    record FieldOption(String key, String label, boolean required, List<String> choices) {
+    record FieldOption(String key, String label, boolean required, List<String> choices, int maxLength) {
     }
 
     record FormOptions(String mode, boolean desktop, UUID runId, List<FieldOption> fields) {

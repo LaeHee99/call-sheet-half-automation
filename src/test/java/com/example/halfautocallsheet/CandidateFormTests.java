@@ -38,12 +38,12 @@ class CandidateFormTests {
         var api = MockMvcBuilders.webAppContextSetup(context).build();
         api.perform(post("/api/candidates").contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"candidateId":"02345678","selections":{"license":"없음","fixedStatus":"완료"}}
+                        {"candidateId":"02345678","selections":{"earnings":"없는 선택지","fixedStatus":"완료"}}
                         """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fields.owner").exists())
                 .andExpect(jsonPath("$.fields.consent").exists())
-                .andExpect(jsonPath("$.fields.license").exists())
+                .andExpect(jsonPath("$.fields.earnings").exists())
                 .andExpect(jsonPath("$.fields.selections").exists());
         api.perform(post("/api/candidates").contentType(MediaType.APPLICATION_JSON)
                 .content("""
