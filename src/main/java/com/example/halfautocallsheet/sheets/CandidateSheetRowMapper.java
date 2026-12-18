@@ -16,9 +16,9 @@ import tools.jackson.databind.JsonNode;
 
 final class CandidateSheetRowMapper {
 
-    static final int WIDTH = 51; // A ~ AY
+    static final int WIDTH = 22; // A ~ V
     private static final int START_COLUMN = 13; // N: 템플릿 수식이 있어도 상담에서 선택한 값으로 갱신 가능
-    private static final Set<Integer> AUTO_FILLED_COLUMNS = Set.of(1, 2, 6, 8, 12, 28, 31); // B, C, G, I, M, AC, AF
+    private static final Set<Integer> AUTO_FILLED_COLUMNS = Set.of(1, 2, 6, 8, 12); // B, C, G, I, M
     private final Map<Integer, String> headers = new LinkedHashMap<>();
     private final List<CandidateOptions.Field> fields;
 
@@ -28,16 +28,11 @@ final class CandidateSheetRowMapper {
         headers.put(4, "매칭 진행 상황");
         headers.put(5, "다음 조치");
         headers.put(16, "희망 조건");
-        headers.put(39, "기타 메모");
         headers.put(1, "이름");
         headers.put(2, "연락처");
         headers.put(6, "상담날짜");
         headers.put(8, "거주지");
         headers.put(12, "활동 형태");
-        headers.put(28, "신청일");
-        headers.put(31, "시작 희망 시점");
-        headers.put(40, "소재명");
-        headers.put(50, "케어 매칭(자동)");
         fields.forEach(field -> headers.put(field.column(), field.label()));
     }
 
@@ -55,7 +50,7 @@ final class CandidateSheetRowMapper {
     }
 
     boolean isAutoFilledColumn(int column) {
-        return column >= 40 || AUTO_FILLED_COLUMNS.contains(column); // AO ~ AY도 자동 채움
+        return AUTO_FILLED_COLUMNS.contains(column);
     }
 
     boolean isTemplateFormulaColumn(int column) {
@@ -83,7 +78,6 @@ final class CandidateSheetRowMapper {
         row.set(4, "매칭 대기");
         row.set(5, "GA 탐색");
         row.set(16, blankToNull(candidate.conditions()));
-        row.set(39, blankToNull(candidate.notes()));
         for (var field : fields) {
             row.set(field.column(), candidate.selections().get(field.key()));
         }

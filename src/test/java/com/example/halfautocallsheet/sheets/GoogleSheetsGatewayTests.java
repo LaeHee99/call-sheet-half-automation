@@ -35,7 +35,7 @@ class GoogleSheetsGatewayTests {
         var expansionFull = new AtomicBoolean();
         var gridRows = new AtomicInteger(50);
         var prior = new AtomicReference<Object>();
-        var initialRow = new ArrayList<>(Collections.nCopies(51, ""));
+        var initialRow = new ArrayList<>(Collections.nCopies(22, ""));
         initialRow.set(1, "=IF(A9=\"\",\"\",A9)");
         initialRow.set(2, "=IF(A9=\"\",\"\",A9)");
         initialRow.set(13, "=IF(A9=\"\",\"\",A9)");
@@ -44,13 +44,7 @@ class GoogleSheetsGatewayTests {
         var headers = new ArrayList<>(List.of("후보자 ID", "이름", "연락처", "담당자", "매칭 진행 상황", "다음 조치",
                     "상담날짜", "본업 여부", "거주지", "현직 설계사 여부", "보험 경력", "자격증",
                     "활동 형태", "활동 시작 시점", "활동 가능 시간", "희망 월수입", "희망 조건", "고려 사항",
-                    "연락 가능 시간", "미팅 가능 시간", "이동 가능 지역", "정보 전달 동의",
-                    "이동 가능 지역(이전)", "조건 상세", "면담 희망 일정", "연락 편한 시간", "이동·중단 이유(이전)",
-                    "다음 연락 예정일", "신청일", "현재 직업", "활동 가능 요일·시간", "시작 희망 시점",
-                    "최우선 조건", "기피 조건", "담당자에게 할 질문", "대면 면담 가능 여부", "전달 제외 내용",
-                    "케어 가입 여부", "상담 완료일", "기타 메모", "소재명", "광고세트명", "캠페인명", "양식명",
-                    "주 시작일(자동)", "매칭 시도 수(자동)", "처리 구분(자동)", "경과일(자동)", "기한 초과(자동)",
-                    "매칭 미시도(자동)", "케어 매칭(자동)"));
+                    "연락 가능 시간", "미팅 가능 시간", "이동 가능 지역", "정보 전달 동의"));
         server.createContext("/v4/spreadsheets/synthetic", exchange -> {
             try (exchange) {
                 if (!"Bearer synthetic-auth".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
@@ -63,20 +57,20 @@ class GoogleSheetsGatewayTests {
                         && !exchange.getRequestURI().getQuery().contains("namedRanges")) {
                     response = Map.of("sheets", List.of(Map.of("properties", Map.of("sheetId", 0, "title", "2. 고관여후보자 명부"))));
                 } else if (range.endsWith("/synthetic") && exchange.getRequestMethod().equals("GET")) {
-                    var template = new ArrayList<>(Collections.nCopies(51, Map.<String, Object>of()));
+                    var template = new ArrayList<>(Collections.nCopies(22, Map.<String, Object>of()));
                     if (templateReady.get()) {
                         var formula = Map.<String, Object>of("userEnteredValue", Map.of("formulaValue", "=A9"));
                         var validation = Map.<String, Object>of("dataValidation", Map.of("strict", true));
                         template.set(0, Map.of("userEnteredValue", Map.of("stringValue", "12345670")));
                         template.set(1, formula);
                         template.set(2, formula);
-                                                for (int col : List.of(3, 4, 5, 13, 21)) template.set(col, validation);
+                        for (int col : List.of(3, 4, 5, 13, 21)) template.set(col, validation);
                         template.set(13, Map.of("userEnteredValue", formula.get("userEnteredValue"),
                                 "dataValidation", validation.get("dataValidation")));
-                        template.set(40, formula);
+                        template.set(12, formula);
                     }
                     var sheet = Map.of("properties", Map.of("sheetId", 0, "title", "2. 고관여후보자 명부",
-                            "gridProperties", Map.of("rowCount", gridRows.get(), "columnCount", 51)),
+                            "gridProperties", Map.of("rowCount", gridRows.get(), "columnCount", 22)),
                             "data", List.of(Map.of("rowData", List.of(Map.of("values", template)))));
                     var batch = growth.get();
                     var markedRange = batch == null ? null : batch.path("requests").path(7)
@@ -93,7 +87,7 @@ class GoogleSheetsGatewayTests {
                     var requests = batch.path("requests");
                     if (requests.path(0).has("updateCells")) {
                         var row = JSON.createArrayNode();
-                        for (int i = 0; i < 51; i++) row.addNull();
+                        for (int i = 0; i < 22; i++) row.addNull();
                         for (var request : requests) {
                             var update = request.path("updateCells");
                             assertThat(update.path("fields").stringValue()).isEqualTo("userEnteredValue");
@@ -106,19 +100,19 @@ class GoogleSheetsGatewayTests {
                         growth.set(batch);
                         response = Map.of();
                     }
-                } else if (range.endsWith(TAB + "A10:AY29") && exchange.getRequestMethod().equals("GET")) {
+                } else if (range.endsWith(TAB + "A10:V29") && exchange.getRequestMethod().equals("GET")) {
                     var values = expansionFull.get() ? Collections.nCopies(20, List.of("12345679"))
                             : List.of(List.of("12345679"));
-                    response = Map.of("range", TAB + "A10:AY29", "values", values);
-                } else if (range.endsWith(TAB + "A5:AY5")) {
-                    response = Map.of("range", TAB + "A5:AY5", "values", List.of(headers));
+                    response = Map.of("range", TAB + "A10:V29", "values", values);
+                } else if (range.endsWith(TAB + "A5:V5")) {
+                    response = Map.of("range", TAB + "A5:V5", "values", List.of(headers));
                 } else if (range.endsWith(TAB + "A6:A")) {
                     var id = prior.get();
                     response = id == null ? Map.of("range", TAB + "A6:A")
                             : Map.of("range", TAB + "A6:A", "values", List.of(List.of(), List.of(id)));
-                } else if (range.endsWith(TAB + "A7:AY9") && "GET".equals(exchange.getRequestMethod())
+                } else if (range.endsWith(TAB + "A7:V9") && "GET".equals(exchange.getRequestMethod())
                         && exchange.getRequestURI().getQuery().contains("valueRenderOption=FORMULA")) {
-                    response = Map.of("range", TAB + "A7:AY9", "values", List.of(
+                    response = Map.of("range", TAB + "A7:V9", "values", List.of(
                             List.of("12345678"), List.of("", "", "", "작성 중인 행"), availableRow.get()));
 
                 } else {
@@ -165,9 +159,9 @@ class GoogleSheetsGatewayTests {
             assertThat(cells.path(19).stringValue()).isEqualTo("평일 저녁");
             assertThat(cells.path(20).stringValue()).isEqualTo("인천");
             assertThat(cells.path(21).stringValue()).isEqualTo("N");
-            assertThat(cells.path(39).stringValue()).isEqualTo("가상 메모");
+            assertThat(cells.size()).isEqualTo(22);
             for (int index = 0; index < cells.size(); index++) {
-                if (!List.of(0, 3, 4, 5, 7, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 39).contains(index)) {
+                if (!List.of(0, 3, 4, 5, 7, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21).contains(index)) {
                     assertThat(cells.path(index).isNull()).as("protected or unfilled column %d", index).isTrue();
                 }
             }
@@ -196,7 +190,8 @@ class GoogleSheetsGatewayTests {
             assertThat(requests.path(1).path("copyPaste").path("pasteType").stringValue()).isEqualTo("PASTE_FORMAT");
             assertThat(requests.path(2).path("copyPaste").path("pasteType").stringValue())
                     .isEqualTo("PASTE_DATA_VALIDATION");
-            var formulaColumns = List.of(1, 2, 13, 40);
+            assertThat(requests.path(1).path("copyPaste").path("destination").path("endColumnIndex").asInt()).isEqualTo(22);
+            var formulaColumns = List.of(1, 2, 12, 13);
             for (int index = 3; index <= 6; index++) {
                 var copy = requests.path(index).path("copyPaste");
                 assertThat(copy.path("pasteType").stringValue()).isEqualTo("PASTE_FORMULA");

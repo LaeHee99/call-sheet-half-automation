@@ -193,7 +193,7 @@ form.addEventListener('submit', async event => {
   if (submit.disabled) return;
   clearErrors();
   const values = new FormData(form);
-  // 세부 입력은 name이 없어 명부 등록 요청에 섞이지 않는다.
+  // 특이사항과 통화 기록 세부 입력은 복사용으로만 사용한다.
   const submittedRecord = callRecord(values);
   const submittedRevision = formRevision;
   const {candidateId: candidate, notes, conditions, ...selections} = Object.fromEntries(values);
@@ -204,7 +204,7 @@ form.addEventListener('submit', async event => {
     const request = await fetch('./api/candidates', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({candidateId: candidate, selections, notes, conditions})
+      body: JSON.stringify({candidateId: candidate, selections, conditions})
     });
     const response = await request.json().catch(() => ({}));
     if (request.status === 201) {

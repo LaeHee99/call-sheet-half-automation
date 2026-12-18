@@ -31,7 +31,7 @@ final class GoogleSheetsGateway {
     private static final String TAB = "'" + SHEET_TITLE + "'!";
     private static final String CAPACITY_RANGE = "HALF_CALL_REGISTRATION_END";
     private static final int GROWTH_ROWS = 20;
-    private static final int ROSTER_COLUMNS = CandidateSheetRowMapper.WIDTH; // A ~ AY
+    private static final int ROSTER_COLUMNS = CandidateSheetRowMapper.WIDTH; // A ~ V
 
 
     private final RestClient http = GoogleHttp.create();
@@ -139,7 +139,7 @@ final class GoogleSheetsGateway {
     }
 
     private int findAvailableRow(int firstRow, int lastRow, Consumer<HttpHeaders> auth) {
-        String range = TAB + "A" + firstRow + ":AY" + lastRow;
+        String range = TAB + "A" + firstRow + ":V" + lastRow;
         // 표시 값이 빈 문자열인 수식도 보호하려고 수식 자체를 읽는다.
         var rows = read(range, "FORMULA", auth);
         for (int index = 0; index <= lastRow - firstRow; index++) {
@@ -253,7 +253,7 @@ final class GoogleSheetsGateway {
     }
 
     private void verifyHeaders(Consumer<HttpHeaders> auth) {
-        mapper.verifyHeaders(read(TAB + "A5:AY5", "FORMATTED_VALUE", auth).path(0));
+        mapper.verifyHeaders(read(TAB + "A5:V5", "FORMATTED_VALUE", auth).path(0));
     }
 
     private JsonNode read(String range, String render, Consumer<HttpHeaders> auth) {
