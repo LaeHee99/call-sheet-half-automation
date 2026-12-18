@@ -58,7 +58,7 @@ final class CandidateRegistrationService {
         }
 
         return roster.register(new CandidateRegistration(candidate.candidateId(), Map.copyOf(accepted),
-                trim(candidate.conditions()), trim(candidate.notes())));
+                trim(candidate.conditions())));
     }
 
     private static String trim(String value) {

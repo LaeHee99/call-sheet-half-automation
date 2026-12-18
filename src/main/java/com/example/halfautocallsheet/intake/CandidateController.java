@@ -52,7 +52,7 @@ final class CandidateController {
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<RegistrationResult> register(@Valid @RequestBody RegisterRequest request) {
         var result = service.register(new CandidateRegistration(
-                request.candidateId(), request.selections(), request.conditions(), request.notes()));
+                request.candidateId(), request.selections(), request.conditions()));
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.CONFLICT)
                 .body(new RegistrationResult(result.created() ? "registered" : "already-registered",
                         result.rowNumber(), roster.mode()));
@@ -79,8 +79,7 @@ final class CandidateController {
             @NotBlank(message = "후보자 ID를 입력해 주세요.")
             @Pattern(regexp = "[0-9]{8}", message = "후보자 ID는 숫자 8자리여야 합니다.") String candidateId,
             @Size(max = 13, message = "입력 항목 수를 확인해 주세요.") Map<String, String> selections,
-            @Size(max = 100, message = "희망 조건은 100자까지 입력할 수 있습니다.") String conditions,
-            @Size(max = 1500, message = "특이사항은 1,500자까지 입력할 수 있습니다.") String notes) {
+            @Size(max = 100, message = "희망 조건은 100자까지 입력할 수 있습니다.") String conditions) {
     }
 
     record FieldOption(String key, String label, boolean required, List<String> choices, int maxLength) {

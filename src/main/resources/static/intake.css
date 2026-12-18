@@ -85,5 +85,5 @@ button:disabled { cursor: default; opacity: .58; }
 #copy-result:not(:empty) { margin-top: .4rem; }
 
 .call-details { margin-top: 1.05rem; border-top: 1px solid var(--line); padding-top: .85rem; }
-.call-details summary { cursor: pointer; color: var(--brand-deep); font-weight: 650; }
-.call-details[open] .form-grid { margin-top: .75rem; }
+.call-details h3 { margin: 0; font-size: 1rem; color: var(--brand-deep); font-weight: 650; }
+.call-details .form-grid { margin-top: .75rem; }

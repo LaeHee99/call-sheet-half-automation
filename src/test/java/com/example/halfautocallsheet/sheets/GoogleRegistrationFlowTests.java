@@ -72,7 +72,7 @@ class GoogleRegistrationFlowTests {
 
         var request = """
                 {"candidateId":"01234567","selections":{"owner":"  직접 입력한 담당자  ","consent":"N","license":"취득 예정","start":"바로","considerations":"가상 고려사항"},
-                 "conditions":"가상 조건","notes":"가상 메모"}
+                 "conditions":"가상 조건"}
                 """;
         api.perform(post("/api/candidates").session(browser).contentType(MediaType.APPLICATION_JSON).content(request))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.rowNumber").value(6));

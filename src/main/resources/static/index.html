@@ -62,20 +62,10 @@
           <div data-choice-field="area"></div>
           <div data-choice-field="meeting"></div>
           <div data-choice-field="phone"></div>
-          <div class="script-full-width">
-            <label for="notes">특이사항 (통화 기록 복사용)</label>
-            <textarea id="notes" name="notes" maxlength="1500" rows="3"
-                      placeholder="명부에는 저장되지 않습니다"></textarea>
-            <p class="field-error" data-error="notes"></p>
-          </div>
         </div>
-        <details class="call-details">
-          <summary>통화 기록 추가 입력</summary>
+        <section class="call-details" aria-labelledby="call-details-heading">
+          <h3 id="call-details-heading">통화 기록 추가 입력</h3>
           <div class="form-grid">
-            <div>
-              <label for="call-earnings">기대 수익 세부 내용</label>
-              <input id="call-earnings" data-call-field="earnings" type="text" maxlength="160" placeholder="예: 100만원 이상">
-            </div>
             <div>
               <label for="call-willingness">참여의사</label>
               <input id="call-willingness" data-call-field="willingness" type="text" maxlength="160"
@@ -87,7 +77,7 @@
                      placeholder="예: 시험 끝나고 가능">
             </div>
           </div>
-        </details>
+        </section>
       </section>
       <section class="actions" aria-label="등록">
         <div data-choice-field="consent"></div>

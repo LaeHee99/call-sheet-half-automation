@@ -135,19 +135,17 @@ function callRecord(values) {
   // 시작 시기는 앞서 확인한 GA 매칭 시점에만 사용한다. 참여 의사를 따로 추정하지 않는다.
   const start = values.get('start');
   const match = start === '바로' ? '바로 가능' : start;
-  const conditions = [values.get('conditions')?.trim(), values.get('considerations')?.trim()]
-    .filter(Boolean).join(' / ');
   const rows = [
-    ['기대 수익', details.earnings || values.get('earnings')],
+    ['기대 수익', values.get('earnings')],
     ['근무가능', values.get('hours')],
     ['참여의사', details.willingness],
     ['자격증 유무', values.get('license')],
-    ['조건', conditions],
+    ['조건', values.get('conditions')],
     ['GA 매칭', details.matching || match],
     ['통화 가능 시간대', values.get('phone')],
     ['미팅 가능 시간대', values.get('meeting')],
     ['이동 가능 범위', values.get('area')],
-    ['특이사항', values.get('notes')]
+    ['특이사항', values.get('considerations')]
   ];
   return rows.map(([label, value]) => {
     const text = value?.trim().replace(/\s*\n\s*/g, ' / ');
@@ -193,10 +191,10 @@ form.addEventListener('submit', async event => {
   if (submit.disabled) return;
   clearErrors();
   const values = new FormData(form);
-  // 특이사항과 통화 기록 세부 입력은 복사용으로만 사용한다.
+  // 참여의사와 GA 매칭 세부 시점은 복사용으로만 사용한다.
   const submittedRecord = callRecord(values);
   const submittedRevision = formRevision;
-  const {candidateId: candidate, notes, conditions, ...selections} = Object.fromEntries(values);
+  const {candidateId: candidate, conditions, ...selections} = Object.fromEntries(values);
   submitting = true;
   updateSubmit();
   showResult('');
@@ -279,7 +277,7 @@ checkSheet.addEventListener('click', async () => {
 });
 
 exitButton.addEventListener('click', async () => {
-  const dirty = candidateId.value || form.querySelector('input:checked') || form.conditions.value || form.notes.value
+  const dirty = candidateId.value || form.querySelector('input:checked') || form.conditions.value || form.considerations?.value
     || callDetails.some(input => input.value.trim());
   if (dirty && !window.confirm('입력 중인 내용이 있습니다. 프로그램을 종료할까요?')) return;
   try {

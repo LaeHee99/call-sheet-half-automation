@@ -136,7 +136,7 @@ class GoogleSheetsGatewayTests {
                             Map.entry("experience", "무경력"), Map.entry("earnings", "100-200만원"),
                             Map.entry("considerations", "고려사항"), Map.entry("area", "인천"),
                             Map.entry("meeting", "평일 저녁"), Map.entry("phone", "평일 낮")),
-                    "재택 선호", "가상 메모");
+                    "재택 선호");
 
             var added = gateway.register(row, "synthetic-auth");
             assertThat(added.created()).isTrue();
